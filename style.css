@@ -206,3 +206,21 @@ main{padding-bottom:12px}
 .upbtn{position:fixed;right:12px;bottom:calc(var(--navh) + 14px);z-index:29;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:20px;line-height:1;padding:0;opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
 .upbtn.show{opacity:1;transform:none;pointer-events:auto}
 .gw{right:auto;left:12px}
+
+/* ===== v2.1.1: тонкая панель и левая шторка админки ===== */
+.adm-top{position:sticky;top:0;z-index:5;background:var(--bg);margin:-10px -14px 0;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
+.adm-bar1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}.adm-title{font-size:16px;flex:1;text-align:center;white-space:nowrap}
+.adm-menu{position:relative;white-space:nowrap}.adm-dot{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:var(--red,#e5243b);border:2px solid var(--bg);animation:admpulse 1.6s infinite}
+@keyframes admpulse{70%{box-shadow:0 0 0 8px rgba(229,36,59,0)}100%{box-shadow:0 0 0 0 rgba(229,36,59,0)}}
+.adm-back:empty{display:none}
+.adm-dim{position:fixed;inset:0;z-index:85;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
+.adm-drawer{position:fixed;top:0;bottom:0;left:0;z-index:86;width:min(320px,86vw);background:var(--bg);box-shadow:6px 0 24px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .25s ease,visibility .25s;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;visibility:hidden}
+#adm.adm-dr-on .adm-dim{opacity:1;pointer-events:auto}#adm.adm-dr-on .adm-drawer{transform:none;visibility:visible}
+.adm-dr-h{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.adm-dr-st{font-size:14px;padding:8px 10px;border-radius:12px;background:#e6f8ec;color:#14663a}.adm-dr-st.dirty{background:#fff3cd;color:#5a3d00}
+.adm-drawer .btn{margin-top:0;text-align:left}.adm-dr-it.on{outline:2px solid var(--pri)}
+.adm-dr-sec{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-top:6px}
+.adm-dr-bot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.cg-row{align-items:center}.cg-ph{flex:0 0 64px;height:64px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#ffd9ea,#d9ecff)}.cg-del{flex:0 0 auto;font-size:18px}
+.chip.danger{background:#ffe0e4;color:var(--red);border-color:var(--red)}
+

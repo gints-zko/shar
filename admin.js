@@ -1,5 +1,6 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.1.0 (модуль admin.js).
-   Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта».
+/* Миллион шаров • Уральск — «Режим администратора» v2.1.1 (модуль admin.js).
+   Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
+   левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
 (function () {
   'use strict';
@@ -33,15 +34,15 @@
   function toast(t, ms) {
     if (!root) return; var el = $('.adm-toast'); el.textContent = t; el.className = 'adm-toast on'; clearTimeout(TT); TT = setTimeout(function () { el.className = 'adm-toast'; }, ms || 3200);
   }
-  function drop() { S.admT = ''; H.ls('adm_sess', null); A = null; if (root) { root.remove(); root = null; document.body.style.overflow = ''; } }
+  function drop() { S.admT = ''; DRW = false; H.ls('adm_sess', null); A = null; if (root) { root.remove(); root = null; document.body.style.overflow = ''; } }
 
   /* ---------- оболочка ---------- */
   function shell() {
     if (root) return;
     root = document.createElement('div'); root.id = 'adm';
-    root.innerHTML = '<div class="adm-in"><div class="adm-top"></div><div class="adm-ban"></div><div class="adm-main"></div></div><div class="adm-modal"></div><div class="adm-toast"></div>';
+    root.innerHTML = '<div class="adm-in"><div class="adm-top"></div><div class="adm-back"></div><div class="adm-ban"></div><div class="adm-main"></div></div><div class="adm-dim" data-a="drclose"></div><aside class="adm-drawer" aria-label="Меню админа"></aside><div class="adm-modal"></div><div class="adm-toast"></div>';
     document.body.appendChild(root); document.body.style.overflow = 'hidden';
-    root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
+    swipeInit(); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
   }
   function modal(html) { var m = $('.adm-modal'); m.innerHTML = '<div class="adm-sheet">' + html + '</div>'; m.className = 'adm-modal on'; m.scrollTop = 0; H.hydrate(); }
   function closeModal() { var m = $('.adm-modal'); m.className = 'adm-modal'; m.innerHTML = ''; }
@@ -54,7 +55,7 @@
     loginUI();
   }
   function loginUI() {
-    shell(); $('.adm-top').innerHTML = ''; $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
+    shell(); $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; setDrawer(false); $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
     modal('<h2>🔐 Вход для хозяйки</h2>' + pwField('adm-pw') + '<div id="adm-err" class="adm-err"></div><button class="btn pri" data-a="login">Войти</button><button class="btn" data-a="exit">Закрыть</button>');
     var i = $('#adm-pw'); if (i) { i.focus(); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); }); }
   }
@@ -88,15 +89,44 @@
   function draw() {
     if (!root || !A || !A.shop) return;
     var dirty = A.dirty > 0;
-    $('.adm-top').innerHTML = '<div class="adm-h"><h2>🛠️ Режим администратора</h2><button class="chip" data-a="exit">✕ Закрыть</button></div>' +
-      '<div class="adm-note">' + (dirty ? '✏️ Есть неопубликованные правки (' + A.dirty + '). Посетители пока видят прежнюю версию.' : '✅ Всё опубликовано — посетители видят актуальную витрину.') + '</div>' +
-      '<div class="adm-bar"><button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">✅ Опубликовать изменения</button>' +
-      '<button class="btn" data-a="stock">📒 Книга учёта</button>' + (A.view !== 'floors' ? '<button class="btn" data-a="floors">🏠 К витрине</button>' : '') +
-      '<button class="btn" data-a="astats">📊 Статистика</button><button class="btn" data-a="agame">🎁 Настройка игры</button><button class="btn" data-a="anews" style="grid-column:1/-1">🛠️ Обновления админки</button>' +
-      '<button class="btn" data-a="discard"' + (dirty ? '' : ' disabled') + '>↩️ Сбросить черновик</button><button class="btn" data-a="logout">🚪 Выйти</button><button class="btn danger" data-a="reset" style="grid-column:1/-1">🧹 Очистить тестовые наборы и фото</button></div>';
+    $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><button class="chip" data-a="exit">✕ Закрыть</button></div>';
+    $('.adm-back').innerHTML = A.view !== 'floors' ? '<div class="adm-crumbs"><button class="chip" data-a="floors">🏠 К витрине</button></div>' : '';
+    drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else drawFloors();
+    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else drawFloors();
     H.hydrate();
+  }
+
+  /* ---------- левая шторка «☰ Меню админа» ---------- */
+  var DRW = false;
+  function setDrawer(on) { DRW = !!on; if (!root) return; root.classList.toggle('adm-dr-on', DRW); var d = $('.adm-drawer'); if (d) d.setAttribute('aria-hidden', DRW ? 'false' : 'true'); }
+  function drawDrawer() {
+    var dirty = A.dirty > 0, v = A.view;
+    function it(k, ico) { return '<button class="btn adm-dr-it' + (v === k ? ' on' : '') + '" data-a="' + k + '">' + ico + '</button>'; }
+    $('.adm-drawer').innerHTML = '<div class="adm-dr-h"><b>☰ Меню админа</b><button class="chip" data-a="drclose" aria-label="Закрыть меню">✕</button></div>' +
+      '<div class="adm-dr-st' + (dirty ? ' dirty' : '') + '">' + (dirty ? '⏳ Есть неопубликованные правки (' + A.dirty + ')' : '✅ Всё опубликовано') + '</div>' +
+      '<button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">🚀 Опубликовать изменения</button>' +
+      '<div class="adm-dr-sec">Рабочие разделы</div>' +
+      it('stock', '📒 Книга учёта') + it('astats', '📊 Статистика') + it('agame', '🎁 Настройка игры') + it('catalog', '🗂️ Управление каталогом') + it('anews', '🛠️ Обновления админки') +
+      '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
+    root.classList.toggle('adm-dr-on', DRW);
+  }
+  function swipeInit() {   // свайп от левого края вправо — открыть; влево — закрыть
+    var x0 = 0, y0 = 0, on = false, mode = '';
+    root.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; on = false; if (e.touches.length !== 1 || !A || !A.shop) return;
+      var m = $('.adm-modal'); if (m && m.classList.contains('on')) return;
+      if (!DRW && t.clientX <= 28) { on = true; mode = 'open'; } else if (DRW) { on = true; mode = 'close'; } else return;
+      x0 = t.clientX; y0 = t.clientY;
+    }, { passive: true });
+    root.addEventListener('touchmove', function (e) {
+      if (!on) return; var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) { on = false; return; }
+      if (mode === 'open' && dx > 55 && dx > Math.abs(dy)) { on = false; setDrawer(true); }
+      else if (mode === 'close' && dx < -55 && -dx > Math.abs(dy)) { on = false; setDrawer(false); }
+    }, { passive: true });
+    root.addEventListener('touchend', function () { on = false; }, { passive: true });
+    root.addEventListener('touchcancel', function () { on = false; }, { passive: true });
   }
   function drawBanner() {
     var el = $('.adm-ban'), d = A.deficit || [];
@@ -196,7 +226,7 @@
       '<label>Цвет / фильтры</label><div id="ed-colors" class="chips wrap"></div><div class="adm-row"><input id="ed-newcol" placeholder="Новый цвет" maxlength="30"><button class="chip" data-a="addcol">＋</button></div>' +
       '<label>🔗 Штучные позиции из Книги учёта</label><div id="ed-parts" class="chips wrap"></div><input id="ed-pq" type="search" placeholder="Поиск позиции по первым буквам" autocomplete="off"><div id="ed-pres"></div>' +
       '<div class="adm-row"><button class="chip" data-a="svis" id="ed-vis"></button><button class="chip" data-a="shit" id="ed-hit"></button></div>' +
-      '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="ssave" id="ed-save">💾 Сохранить</button>' + (p ? '<button class="btn danger" data-a="sdel">🗑 Удалить набор</button>' : '') + '<button class="btn" data-a="mclose">Закрыть</button>');
+      '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="ssave" id="ed-save">💾 Сохранить</button>' + '<button class="btn" data-a="mclose">Закрыть</button>');
     setPhotosDraw(); setColorsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
   }
   function setPhotosDraw() {
@@ -330,6 +360,9 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для хозяйки (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.1.1', ['☰ Сверху одна тонкая панель, все разделы — в левой шторке «☰ Меню админа» (кнопка или свайп от левого края; закрыть — по затемнению, крестиком или свайпом влево). Яркая точка на кнопке — есть неопубликованные правки.',
+      '🧹 «Очистить черновики»: удалить последнее загруженное / за сегодня / за вчера. Только неопубликованное, с предпросмотром количества и паролем хозяйки. Кнопки «Сбросить черновик» и «Очистить тестовые наборы и фото» убраны.',
+      '🗂️ «Управление каталогом»: список опубликованных наборов с поиском и поштучное окончательное удаление (🗑️) с паролем хозяйки. Склад и статистика не затрагиваются. В обычном редактировании кнопки удаления набора больше нет — для временного скрытия есть «🙈 Скрыть с сайта».']],
     ['v2.1.0', ['🌐 Адрес сайта определяется сам по тому, где открыта страница: после переезда на новый логин GitHub ссылки на наборы (#nabor-…) и кнопка «Поделиться» подхватят новый адрес без правок.',
       '⬆️ Кнопка «Наверх» в длинных списках; игра скрывает плавающую кнопку, пока открыта сама игра.',
       '✨ «Что нового» для покупателей теперь короткое; всё техническое — здесь.']],
@@ -340,7 +373,7 @@
       '📝 У набора «Описание» и отдельный «Состав» (по строкам).',
       '📊 Админская статистика: сумма заказов, избранное, ТОП-5, установки приложения; «🔄 Начать новый период отсчёта» (история сохраняется). Ваши устройства в счёт не попадают.',
       '🎁 «Настройка игры»: общий выключатель и список призов.',
-      '🧹 «Очистить тестовые наборы и фото»: с паролем хозяйки; склад и статистика не затрагиваются.']]
+      '🧹 «Очистить тестовые наборы и фото»: с паролем хозяйки (в v2.1.1 заменено на «Очистить черновики»).']]
   ];
   function drawANews() {
     $('.adm-main').innerHTML = '<h2>🛠️ Обновления админки</h2>' + ADM_NEWS.map(function (v) { return '<div class="box"><h3>' + esc(v[0]) + '</h3><ul class="news">' + v[1].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join('');
@@ -378,20 +411,75 @@
       unlock(b); if (S.shop && S.shop.settings) S.shop.settings.game = !!r.on; H.render(); toast(r.on ? '✅ Игра включена' : '⏸ Игра выключена');
     }).catch(function (x) { unlock(b); er.textContent = msg(x); });
   }
-  /* ---------- очистка тестовых данных ---------- */
-  function resetAsk() {
-    modal('<h2>🧹 Очистить тестовые наборы и фото</h2><p>Будут удалены все наборы и подкатегории, останутся 7 чистых суперплиток. Нумерация начнётся заново: «Фото #1» и «Набор №1». <b>Книга учёта (склад) и статистика не затрагиваются.</b> Витрина сразу опубликуется пустой.</p><label>Пароль хозяйки для подтверждения</label>' + pwField('rs-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="resetok">🧹 Да, очистить</button><button class="btn" data-a="mclose">Отмена</button>');
+  /* ---------- «🧹 Очистить черновики»: только неопубликованное, с предпросмотром и паролем хозяйки ---------- */
+  function plural(n, a, b, c) { var m = n % 100, k = n % 10; return (m > 10 && m < 15) ? c : k === 1 ? a : (k > 1 && k < 5) ? b : c; }
+  function cntText(r) {
+    var a = []; if (r.sets) a.push(r.sets + ' ' + plural(r.sets, 'набор', 'набора', 'наборов')); if (r.photos) a.push(r.photos + ' фото');
+    return a.join(' и ');
   }
-  function resetGo(b) {
-    var pw = $('#rs-pw').value, er = $('#ed-err'); if (!pw) { er.textContent = 'Введите пароль.'; return; }
-    lock(b, '⏳ Очищаем...'); er.textContent = '';
-    call('adm_reset', { pw: pw }).then(function () { closeModal(); A.path = []; A.view = 'floors'; return refresh(); }).then(function () { return H.loadShop().then(function () { H.render(); }); }).then(function () { toast('🧹 Готово: тестовые данные удалены'); }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  var DC_NAME = { last: '🗑️ Удалить последнее загруженное', today: '📅 Удалить черновики за сегодня', yesterday: '📆 Удалить черновики за вчера' };
+  function draftMenu() {
+    modal('<h2>🧹 Очистить черновики</h2><p class="muted">Удаляются <b>только ещё не опубликованные</b> наборы и фото. Опубликованный каталог не затрагивается никогда. Сначала вы увидите, сколько будет удалено.</p>' +
+      '<button class="btn" data-a="dcmode" data-m="last">' + DC_NAME.last + '</button><button class="btn" data-a="dcmode" data-m="today">' + DC_NAME.today + '</button><button class="btn" data-a="dcmode" data-m="yesterday">' + DC_NAME.yesterday + '</button>' +
+      '<div id="ed-err" class="adm-err"></div><button class="btn" data-a="mclose">Отмена</button>');
+  }
+  function draftPreview(mode, b) {
+    lock(b, '⏳ Считаем...');
+    call('adm_draftPreview', { mode: mode }).then(function (r) {
+      A.dc = { mode: mode };
+      if (r.empty || (!r.sets && !r.photos)) {
+        modal('<h2>' + DC_NAME[mode] + '</h2><p>Неопубликованных наборов и фото для этого варианта нет — удалять нечего. Опубликованные товары не затронуты.</p><button class="btn" data-a="draftmenu">⬅️ Назад</button><button class="btn" data-a="mclose">Закрыть</button>');
+        return;
+      }
+      modal('<h2>' + DC_NAME[mode] + '</h2><p><b>Будет удалено неопубликованных: ' + esc(cntText(r)) + '.</b> Опубликованные товары не затронутся.</p>' +
+        (r.names && r.names.length ? '<p class="muted">' + r.names.map(esc).join(', ') + '</p>' : '') +
+        '<label>Пароль хозяйки для подтверждения</label>' + pwField('dc-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="dcok" data-m="' + esc(mode) + '">🧹 Да, удалить</button><button class="btn" data-a="draftmenu">⬅️ Назад</button>');
+    }).catch(function (x) { unlock(b); var er = $('#ed-err'); if (er) er.textContent = msg(x); });
+  }
+  function draftGo(b) {
+    var pw = $('#dc-pw').value, er = $('#ed-err'), mode = b.getAttribute('data-m'); if (!pw) { er.textContent = 'Введите пароль.'; return; }
+    lock(b, '⏳ Удаляем...'); er.textContent = '';
+    call('adm_draftClean', { mode: mode, pw: pw }).then(function (r) {
+      closeModal(); return refresh().then(function () { toast(r.deleted ? '🧹 Удалено неопубликованных: ' + cntText(r) : 'Удалять было нечего', 4500); });
+    }).catch(function (x) { unlock(b); er.textContent = msg(x); });
+  }
+
+  /* ---------- «🗂️ Управление каталогом»: поштучное удаление опубликованных наборов ---------- */
+  function setLabel(x) { var auto = 'Набор №' + x.no; return x.no ? (x.title === auto ? auto : auto + ' («' + x.title + '»)') : '«' + x.title + '»'; }
+  function drawCatalog() {
+    $('.adm-main').innerHTML = '<h2>🗂️ Управление каталогом</h2><p class="muted">Здесь только уже опубликованные наборы. Кнопка «🗑️» удаляет набор окончательно — по одному, с паролем хозяйки. Склад и статистика не затрагиваются. Чтобы лишь временно убрать набор у покупателей, используйте «🙈 Скрыть с сайта».</p>' +
+      '<input id="cg-q" type="search" placeholder="Поиск: «№1» или название" autocomplete="off"><div id="cg-list"><p class="muted">⏳ Загружаю…</p></div>';
+    call('adm_catalog').then(function (r) { A.cg = r.items; if (A.view === 'catalog') catList(); }).catch(function (x) { var el = $('#cg-list'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
+  }
+  function catList() {
+    var el = $('#cg-list'); if (!el || !A.cg) return;
+    var q = (($('#cg-q') || {}).value || '').trim().toLowerCase(), num = /^№?\s*(\d+)$/.exec(q), qs = q.replace(/^№\s*/, '');
+    var ls = A.cg.filter(function (x) { if (!q) return true; if (num) return x.no === +num[1]; return (x.title + ' ' + x.cat + ' №' + x.no).toLowerCase().indexOf(qs) >= 0; });
+    el.innerHTML = ls.length ? ls.map(function (x) {
+      return '<div class="adm-card cg-row" data-id="' + esc(x.id) + '"><span class="cg-ph">' + photoBox(x.t, '🎈', 'adm-pic') + '</span><div class="adm-ci"><b>' + esc(x.title) + '</b><span>' + (x.price > 0 ? H.money(x.price) + ' ₸' : 'цена по запросу') + (x.hidden ? ' · <i>скрыт</i>' : '') + '</span><small class="muted">' + esc(x.cat || '—') + '</small></div>' +
+        '<button class="chip danger cg-del" data-a="cgdel" data-id="' + esc(x.id) + '" aria-label="Удалить ' + esc(x.title) + '">🗑️</button></div>';
+    }).join('') : '<p class="muted">' + (A.cg.length ? 'Ничего не найдено.' : 'Опубликованных наборов пока нет.') + '</p>';
+    H.hydrate();
+  }
+  function catDelAsk(id) {
+    var x = (A.cg || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
+    modal('<h2>🗑️ Удаление набора</h2><p>Удалить <b>' + esc(setLabel(x)) + '</b> из опубликованного каталога навсегда?</p><p class="muted">Набор исчезнет с витрины и из рабочего списка «Товары». Склад и статистика не затрагиваются.</p>' +
+      '<label>Пароль хозяйки для подтверждения</label>' + pwField('cg-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="cgok" data-id="' + esc(id) + '">🗑️ Да, удалить навсегда</button><button class="btn" data-a="mclose">Отмена</button>');
+  }
+  function catDelGo(b) {
+    var id = b.getAttribute('data-id'), pw = $('#cg-pw').value, er = $('#ed-err'); if (!pw) { er.textContent = 'Введите пароль.'; return; }
+    lock(b, '⏳ Удаляем...'); er.textContent = '';
+    call('adm_catalogDel', { id: id, pw: pw }).then(function (r) {
+      A.cg = (A.cg || []).filter(function (x) { return x.id !== id; }); closeModal(); catList();
+      return refresh().then(function () { return H.loadShop(); }).then(function () { H.render(); toast('🗑️ Удалено: ' + r.title); });
+    }).catch(function (x) { unlock(b); er.textContent = msg(x); });
   }
 
   /* ---------- события ---------- */
   function onInput(e) {
     var t = e.target;
     if (t.id === 'st-q') { A.q = t.value; stockList(); }
+    else if (t.id === 'cg-q') catList();
     else if (t.id === 'ed-pq') partsSearch();
     else if (t.id === 'ed-base' || t.id === 'ed-disc') setFinalDraw();
     else if (t.id === 'ed-emoji' && A.ed && A.ed.kind === 'tile' && !A.ed.cover) { var v = $('#adm-tpv'); if (v) v.innerHTML = tilePrev(); }
@@ -414,10 +502,10 @@
       case 'login': return doLogin();
       case 'exit': return drop();
       case 'mclose': A && (A.ed = null); return closeModal();
-      case 'logout': call('adm_logout').catch(function () {}).then(function () { toast('Вы вышли.'); drop(); }); return;
+      case 'logout': setDrawer(false); call('adm_logout').catch(function () {}).then(function () { toast('Вы вышли.'); drop(); }); return;
       case 'floors': A.view = 'floors'; return draw();
-      case 'stock': A.view = 'stock'; return draw();
-      case 'tostock': A.view = 'stock'; A.flt = 'zero'; A.q = ''; return draw();
+      case 'stock': setDrawer(false); A.view = 'stock'; return draw();
+      case 'tostock': setDrawer(false); A.view = 'stock'; A.flt = 'zero'; A.q = ''; return draw();
       case 'hideban': A.hide = true; return drawBanner();
       case 'goto': var i = +t.getAttribute('data-i'); A.path = i < 0 ? [] : A.path.slice(0, i + 1); return drawFloors();
       case 'tile': return tileEditor(id, false);
@@ -444,14 +532,9 @@
       case 'svis': ed.hidden = !ed.hidden; return setVisDraw();
       case 'shit': ed.hit = !ed.hit; return setVisDraw();
       case 'ssave': return setSave();
-      case 'sdel': if (!confirm('Удалить «' + ed.p.title + '»? Номер набора больше не используется повторно.')) return;
-        call('adm_prodDel', { id: ed.id }).then(function () { closeModal(); return refresh(); }).then(function () { toast('Набор удалён (в черновике)'); }).catch(function (x) { toast(msg(x)); }); return;
       case 'publish':
         if (!confirm('Опубликовать изменения? Покупатели сразу увидят новую витрину.')) return; t.disabled = true;
         call('adm_publish').then(function () { toast('✅ Опубликовано — покупатели видят новую витрину'); return refresh(); }).then(function () { return H.loadShop().then(function () { H.render(); }); }).catch(function (x) { toast(msg(x)); }).then(function () { t.disabled = false; }); return;
-      case 'discard':
-        if (!confirm('Сбросить все неопубликованные правки и вернуть опубликованную версию?')) return;
-        call('adm_discard').then(function () { A.path = []; return refresh(); }).then(function () { toast('↩️ Черновик сброшен'); }).catch(function (x) { toast(msg(x)); }); return;
       case 'flt': A.flt = t.getAttribute('data-f'); return stockList();
       case 'adj': return stockAdj(id, +t.getAttribute('data-d'));
       case 'stqty': var r1 = qtyOf(id); return ask('Остаток: ' + esc(r1[1]), [{ id: 'ed-n', num: 1, v: r1[2], label: 'Сколько штук на складе' }], function () {
@@ -472,15 +555,21 @@
       case 'askok': if (!A.askOk) return; lock(t); A.askOk();
         [700, 2500, 7000].forEach(function (ms) { setTimeout(function () { if (!root || !t.isConnected) return; var er = $('#ed-err'); if (er && er.textContent) unlock(t); }, ms); }); return;
       case 'eye': var pi = $('#' + t.getAttribute('data-for')); if (pi) { var sh = pi.type === 'password'; pi.type = sh ? 'text' : 'password'; t.textContent = sh ? '🙈' : '👁️'; t.setAttribute('aria-label', sh ? 'Скрыть пароль' : 'Показать пароль'); } return;
-      case 'astats': A.view = 'astats'; return draw();
-      case 'agame': A.view = 'agame'; return draw();
-      case 'anews': A.view = 'anews'; return draw();
+      case 'astats': setDrawer(false); A.view = 'astats'; return draw();
+      case 'agame': setDrawer(false); A.view = 'agame'; return draw();
+      case 'anews': setDrawer(false); A.view = 'anews'; return draw();
       case 'asper': A.stPer = t.getAttribute('data-p'); return stBody();
       case 'asreset': if (!confirm('Начать новый период отсчёта? Цифры станут нулевыми, а вся история в таблице сохранится.')) return; lock(t);
         call('adm_statsReset').then(function () { toast('🔄 Новый период начат'); drawAStats(); }).catch(function (x) { unlock(t); toast(msg(x)); }); return;
       case 'agsave': return gameSave(t);
-      case 'reset': return resetAsk();
-      case 'resetok': return resetGo(t);
+      case 'drawer': return setDrawer(true);
+      case 'drclose': return setDrawer(false);
+      case 'catalog': setDrawer(false); A.view = 'catalog'; return draw();
+      case 'cgdel': return catDelAsk(id);
+      case 'cgok': return catDelGo(t);
+      case 'draftmenu': setDrawer(false); return draftMenu();
+      case 'dcmode': return draftPreview(t.getAttribute('data-m'), t);
+      case 'dcok': return draftGo(t);
     }
   }
   function tileEditor2() { var e = A.ed, ti = $('#ed-title').value, em = $('#ed-emoji').value; tileEditor(e.id, e.isNew); $('#ed-title').value = ti; $('#ed-emoji').value = em; A.ed.cover = ''; $('#adm-tpv').innerHTML = tilePrev(); }
