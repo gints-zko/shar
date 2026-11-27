@@ -1,8 +1,8 @@
-/* Миллион шаров • Уральск — витрина-конструктор v2.1.1.
+/* Миллион шаров • Уральск — витрина-конструктор v2.1.2.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.1.1';
+  var VER = 'v2.1.2';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -27,6 +27,7 @@
   }
   function localDay() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   var ERR = {
+    need_consent: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.', consent_required: 'Отметьте согласие на обработку персональных данных — без него отправить нельзя.',
     no_gateway: 'Витрина ещё не подключена к таблице: владельцу нужно нажать «ВСЁ В ОДНОМ» в пульте.',
     network: 'Нет связи с интернетом или сервером. Проверьте соединение и попробуйте ещё раз.',
     bad_reply: 'Сервер ответил не так, как ожидалось. Владельцу нужно проверить развёртывание скрипта (доступ «Все») и нажать «ВСЁ В ОДНОМ» в пульте.',
@@ -291,7 +292,7 @@
     h += '<label class="chk" style="margin-top:12px"><input type="checkbox" data-act="gift"' + (g.on ? ' checked' : '') + '> 🎁 Это подарок (доставка другому человеку)</label>';
     if (g.on) h += '<label>Имя получателя</label><input id="g_name" value="' + esc(g.name || '') + '"><label>Телефон получателя</label><input id="g_phone" type="tel" value="' + esc(g.phone || '') + '"><label class="chk"><input type="checkbox" id="g_photo"' + (g.photo ? ' checked' : '') + '> 📸 Прислать мне фотоотчёт вручения в WhatsApp</label>';
     h += '<label>Пожелание</label><textarea id="f_wish" placeholder="Цвета, надпись, повод…">' + esc(f.wish || '') + '</textarea>';
-    h += '<div id="cerr"></div><button class="btn wa" style="width:100%;margin-top:12px" data-act="sendwa">🟢 Отправить заказ в WhatsApp</button><button class="btn pri" style="width:100%;margin-top:8px" data-act="sendsite">📨 Отправить заказ через сайт</button></div>';
+    h += consBox('order') + '<div id="cerr"></div><button class="btn wa" style="width:100%;margin-top:12px" data-act="sendwa">🟢 Отправить заказ в WhatsApp</button><button class="btn pri" style="width:100%;margin-top:8px" data-act="sendsite">📨 Отправить заказ через сайт</button></div>';
     return h;
   }
   /* ----- вкладка «Ещё» ----- */
@@ -300,18 +301,18 @@
   function viewMore() {
     var bu = bookUrl();
     return '<h2>☰ Ещё</h2><div class="verbar">Версия приложения: <b>' + VER + '</b></div><div class="more"><button class="mi" data-act="refreshapp"><b>🔄</b><span>Обновить приложение и каталог<small>свежие файлы и данные</small></span><i>›</i></button>' + MORE.filter(function (m) { return m[0] !== 'game' || gameOn(); }).map(function (m) { return '<button class="mi" data-act="sub" data-id="' + m[0] + '"><b>' + m[1] + '</b><span>' + m[2] + (m[3] ? '<small>' + m[3] + '</small>' : '') + '</span><i>›</i></button>'; }).join('') +
-      (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
+      '<button class="mi" data-act="privacy"><b>🛡️</b><span>Политика конфиденциальности</span><i>›</i></button>' + (bu ? '<a class="mi" href="' + esc(bu) + '" target="_blank" rel="noopener"><b>📅</b><span>Забронировать дату в Онлайн-записях<small>профиль в «ЗКО Онлайн-записи» · VIP Premium</small></span><i>↗</i></a>' : '') +
       (setting('instagram') ? '<a class="mi" href="' + esc(setting('instagram')) + '" target="_blank" rel="noopener"><b>📷</b><span>Мы в Instagram</span><i>↗</i></a>' : '') + '</div>';
   }
   function viewGallery() {
-    var h = backBtn() + '<h2>📸 Наши оформления</h2><p class="muted">Сложные фотозоны и арки считаем по фото: нажмите «Хочу так же» — расскажем цену в WhatsApp.</p>';
+    var h = backBtn() + '<h2>📸 Наши оформления</h2><p class="muted">Сложные фотозоны и арки считаем по фото: нажмите «Хочу так же» — расскажем цену в WhatsApp.</p><div class="box">' + consBox('calc') + '</div>';
     if (S.galErr) h += '<div class="err">' + esc(S.galErr) + '</div>';
     if (!S.gal) return h + (S.galErr ? '' : '<div class="empty">Загружаем фото…</div>');
     if (!S.gal.length) return h + '<div class="empty">Фото оформлений скоро появятся 🎈</div>';
     return h + '<div class="grid">' + S.gal.map(function (g) {
       var t = 'Здравствуйте! Хочу так же' + (g.caption ? ': ' + g.caption : '') + '. Фото: ' + siteBase() + '#g=' + g.id;
       return '<div class="card' + (S.hl === g.id ? ' hl' : '') + '" data-gal="' + esc(g.id) + '"><div class="ph" data-act="gzoom" data-id="' + esc(g.id) + '" data-fid="' + esc(g.photo.t) + '"></div><div class="cb">' + (g.caption ? '<h3>' + esc(g.caption) + '</h3>' : '') +
-        '<a class="btn wa" href="' + esc(waLink(t)) + '" target="_blank" rel="noopener">💬 Хочу так же — узнать цену в WhatsApp</a></div></div>';
+        '<a class="btn wa" data-need="calc" href="' + esc(waLink(t)) + '" target="_blank" rel="noopener">💬 Хочу так же — узнать цену в WhatsApp</a></div></div>';
     }).join('') + '</div>';
   }
   function viewInstall() {
@@ -344,7 +345,9 @@
     }
     return viewMore();
   }
-  var NEWS = ['🎁 Мини-игра «Счастливые карточки»: 3 попытки в день, призы и скидки на 24 часа.',
+  var NEWS = ['🛡️ «Политика конфиденциальности» — в «☰ Ещё» и внизу страницы; там же можно запросить удаление своих данных.',
+    '☑️ Перед заказом, расчётом по фото, призом и отзывом нужно отметить согласие на обработку персональных данных.',
+    '🎁 Мини-игра «Счастливые карточки»: 3 попытки в день, призы и скидки на 24 часа.',
     '▦ Переключатель вида каталога: сетка, список, крупные карточки и лента — выбор запоминается.',
     '📊 «Статистика магазина» открыта всем: посещаемость и заказы за день, неделю, месяц.',
     '📝 У наборов есть описание и состав, а в сообщении WhatsApp — ссылка на набор и фото.',
@@ -376,7 +379,7 @@
     var rt = S.form.rating || 0;
     h += '<div class="box"><h3>Оставить отзыв</h3><div class="stars">' + [1, 2, 3, 4, 5].map(function (i) { return '<button data-act="star" data-id="' + i + '" class="' + (i <= rt ? 'on' : '') + '">★</button>'; }).join('') + '</div>' +
       '<label>Ваше имя</label><input id="r_name" value="' + esc(S.form.rname || '') + '"><label>Телефон (на сайте не показывается — его видит только хозяйка при проверке)</label><input id="r_phone" type="tel" placeholder="+7 777 123 45 67" value="' + esc(S.form.rphone || '') + '"><label>Отзыв</label><textarea id="r_text">' + esc(S.form.rtext || '') + '</textarea>' +
-      '<label>Фото (по желанию)</label><input id="r_photo" type="file" accept="image/*"><div id="rmsg"></div><button class="btn pri" style="width:100%;margin-top:10px" data-act="sendrev">⭐ Отправить отзыв</button><p class="muted">Отзыв появится на сайте после проверки.</p></div>';
+      '<label>Фото (по желанию)</label><input id="r_photo" type="file" accept="image/*"><div id="rmsg"></div>' + consBox('review') + '<button class="btn pri" style="width:100%;margin-top:10px" data-act="sendrev">⭐ Отправить отзыв</button><p class="muted">Отзыв появится на сайте после проверки.</p></div>';
     return h;
   }
   function navHTML() {
@@ -556,11 +559,13 @@
     var g = S.game, st = g.state, h = '<h2>🎁 Счастливые карточки</h2>';
     if (!gameOn()) return h + '<div class="empty">Игра сейчас выключена.</div>';
     if (!st) return h + (g.err ? '<div class="err">' + esc(g.err) + '</div><button class="btn pri" data-act="gretry">🔄 Повторить</button>' : '<div class="empty">Загружаем игру…</div>');
-    return h + '<div class="gtop"><span class="gheart" id="gheart">❤️ ' + st.left + '</span></div><div class="ggrid" id="ggrid">' + gameCells(st) + '</div><div id="gmeta">' + gameMeta() + '</div>';
+    return h + '<div class="box">' + consBox('game') + '<small class="muted">Согласие нужно, чтобы зафиксировать призовой код.</small></div><div class="gtop"><span class="gheart" id="gheart">❤️ ' + st.left + '</span></div><div class="ggrid" id="ggrid">' + gameCells(st) + '</div><div id="gmeta">' + gameMeta() + '</div>';
   }
   function gamePick(cell, el) {
-    var g = S.game; if (g.busy || !g.state || g.state.won || !g.state.left) return; g.busy = 1;
-    api('game_pick', { dev: devId(), cell: cell }).then(function (r) {
+    var g = S.game; if (g.busy || !g.state || g.state.won || !g.state.left) return;
+    if (!CONS.game) { consHint('game', true); return; }
+    g.busy = 1;
+    api('game_pick', { dev: devId(), cell: cell, consent: true }).then(function (r) {
       g.busy = 0; g.state = r; g.err = '';
       if (el) { el.classList.add('flip', r.hit ? 'hit' : 'miss'); el.disabled = true; var f = el.querySelector('.gfc'); if (f) f.textContent = r.hit ? '🎁' : '😞'; }
       var hh = $('#gheart'); if (hh) hh.textContent = '❤️ ' + r.left;
@@ -652,6 +657,40 @@
     if (f.wish) t += '\n💬 ' + f.wish;
     return t;
   }
+  /* ---------- v2.1.2: согласие на обработку персональных данных и Политика ---------- */
+  var CONS = { order: false, calc: false, game: false, review: false };   // только в памяти: при каждом открытии галочка СТРОГО пустая
+  function consBox(k) {
+    return '<label class="chk cons"><input type="checkbox" data-cons="' + k + '"' + (CONS[k] ? ' checked' : '') + '><span>Я согласен на обработку персональных данных согласно <a href="#" data-act="privacy">Политике конфиденциальности</a></span></label><div class="cons-hint" id="cons-' + k + '"></div>';
+  }
+  function consHint(k, on) { var h = $('#cons-' + k); if (h) h.innerHTML = on ? '<div class="err">' + esc(ERR.need_consent) + '</div>' : ''; }
+  var POLICY = [
+    ['1. Оператор', 'Оператор персональных данных — сервис «Миллион шаров • Уральск» (экосистема «ГИНЦ ЗКО», автор проекта: v9o9v9a9n). Политика составлена в соответствии с Законом Республики Казахстан «О персональных данных и их защите» (в редакции, действующей в 2026 году). Редакция от ноября 2026 года.'],
+    ['2. Какие данные мы собираем', 'Только то, что нужно для выполнения заказа: имя, номер телефона, адрес доставки по Уральску и Западно-Казахстанской области, состав заказа, фото-пример оформления (если вы его присылаете) и призовой код из игры «Счастливые карточки». В отзыве — имя, телефон (на сайте не показывается), оценка, текст и по желанию фото.'],
+    ['3. Чего мы НЕ собираем', 'Мы не запрашиваем и не храним ИИН, фотографии лиц, документы и данные банковских карт. Пожалуйста, не присылайте их ни через сайт, ни в WhatsApp.'],
+    ['4. Зачем нужны данные', 'Чтобы принять и выполнить заказ, связаться с вами, доставить заказ, применить призовой код, опубликовать ваш отзыв после проверки и вести учёт заказов магазина.'],
+    ['5. Кому передаются данные', 'Только исполнителю заказа — «Миллион шаров • Уральск». При заказе с доставкой имя, телефон и адрес передаются в сервис такси или доставки исключительно для вручения посылки по указанному адресу. Продажа данных и передача их для рекламы третьим лицам не осуществляются.'],
+    ['6. Согласие', 'Перед заказом, расчётом по фото, получением приза и отзывом вы сами отмечаете пустую галочку согласия — без неё форма не отправляется. Факт согласия («Согласие ПД: Да», точная дата и время UTC+5) записывается в Google Таблицу магазина. Согласие можно отозвать в любой момент, запросив удаление данных.'],
+    ['7. Хранение и защита', 'Данные хранятся в закрытой Google Таблице магазина и в закрытом Telegram-боте владелицы; доступ имеют только владелица и автор сервиса. Пароли и ключи на сайт не попадают. Фото из заказов и отзывов хранятся в закрытом канале и не публикуются без проверки.'],
+    ['8. Ваши права и удаление', 'Вы вправе узнать, какие ваши данные хранятся, потребовать их исправления или удаления. Данные удаляются по запросу не позднее чем через 15 рабочих дней. Для этого нажмите кнопку «Запросить удаление моих данных» внизу окна и укажите телефон, который вы оставляли в заказе или отзыве. Также можно написать нам в WhatsApp.'],
+    ['9. Изменения', 'Новая редакция Политики публикуется в этом окне; дата редакции указана в разделе 1.']
+  ];
+  function showPolicy() {
+    if (document.querySelector('.pp-lb')) return;
+    var el = document.createElement('div'); el.className = 'lb news-lb pp-lb';
+    el.innerHTML = '<div class="nbox pp"><button class="x ppx" data-act="ppclose" aria-label="Закрыть">✕</button><h2>🛡️ Политика конфиденциальности</h2><p class="muted">Сервис «Миллион шаров • Уральск» · ГИНЦ ЗКО</p>' +
+      POLICY.map(function (x) { return '<h3>' + esc(x[0]) + '</h3><p>' + esc(x[1]) + '</p>'; }).join('') +
+      '<div class="ppdel"><button class="btn" data-act="ppdel">🗑️ Запросить удаление моих данных</button><div id="ppdelf" hidden><label>Ваш телефон</label><input id="pp_phone" type="tel" placeholder="+7 777 123 45 67" autocomplete="tel"><div id="ppmsg"></div><button class="btn pri" data-act="ppdelsend">📨 Отправить заявку на удаление</button></div></div>' +
+      '<button class="btn" data-act="ppclose" style="margin-top:10px">Закрыть</button></div>';
+    document.body.appendChild(el);
+  }
+  function sendDelReq(btn) {
+    var ph = $('#pp_phone'), m = $('#ppmsg'); if (!ph || !m) return;
+    if (!normPhone(ph.value)) { m.innerHTML = '<div class="err">' + esc(ERR.bad_phone) + '</div>'; return; }
+    btn.disabled = true; m.innerHTML = '';
+    api('delreq', { phone: ph.value }).then(function () {
+      m.innerHTML = '<div class="ok">✅ Заявка принята. Данные будут удалены не позднее чем через 15 рабочих дней.</div>'; ph.value = '';
+    }, function (e) { btn.disabled = false; m.innerHTML = '<div class="err">' + esc(errText(e)) + '</div>'; });
+  }
   function checkForm() {
     var f = S.form, g = f.gift || {}, m = '';
     if (!cartLines().length && !singlesPayload().length) m = ERR.empty_cart;
@@ -660,13 +699,14 @@
     else if (f.kind === 'delivery' && (f.address || '').trim().length < 5) m = ERR.need_address;
     else if (g.on && (g.name || '').trim().length < 2) m = ERR.bad_gift_name;
     else if (g.on && !normPhone(g.phone)) m = ERR.bad_gift_phone;
+    else if (!CONS.order) m = ERR.need_consent;
     var e = $('#cerr'); if (e) e.innerHTML = m ? '<div class="err">' + esc(m) + '</div>' : '';
     return !m;
   }
   function sendSite(btn) {
     var f = S.form, g = f.gift || {}; btn.disabled = true; btn.textContent = 'Отправляем…';
-    api('order', { name: f.name, phone: f.phone, kind: f.kind, address: f.address || '', date: f.date || '', time: f.time || '', wish: f.wish || '', items: itemsPayload(), singles: singlesPayload(), promo: S.promo ? S.promo.code : '', prize: prizeOn() ? prizeOn().code : '', gift: { on: !!g.on, name: g.name || '', phone: g.phone || '', photo: !!g.photo } }).then(function (r) {
-      S.done = { id: r.id, total: r.total }; S.prize = null; ls('prize', null); S.promo = null; S.promoText = ''; S.cart = {}; S.singles = {}; S.addons = {}; S.form = { kind: f.kind, name: f.name, phone: f.phone, address: f.address, gift: {} }; save(); saveDraft(); render();
+    api('order', { name: f.name, phone: f.phone, kind: f.kind, address: f.address || '', date: f.date || '', time: f.time || '', wish: f.wish || '', items: itemsPayload(), singles: singlesPayload(), promo: S.promo ? S.promo.code : '', prize: prizeOn() ? prizeOn().code : '', consent: !!CONS.order, gift: { on: !!g.on, name: g.name || '', phone: g.phone || '', photo: !!g.photo } }).then(function (r) {
+      CONS.order = false; S.done = { id: r.id, total: r.total }; S.prize = null; ls('prize', null); S.promo = null; S.promoText = ''; S.cart = {}; S.singles = {}; S.addons = {}; S.form = { kind: f.kind, name: f.name, phone: f.phone, address: f.address, gift: {} }; save(); saveDraft(); render();
     }, function (e) {
       if (e && e.code === 'prize_bad') { S.prize = null; ls('prize', null); }
       btn.disabled = false; btn.textContent = '📨 Отправить заказ через сайт';
@@ -705,12 +745,13 @@
     if (!normPhone(f.rphone)) return fail(ERR.bad_phone);
     if (!(f.rating >= 1)) return fail(ERR.bad_rating);
     if ((f.rtext || '').trim().length < 3) return fail(ERR.bad_text);
+    if (!CONS.review) return fail(ERR.need_consent);
     btn.disabled = true;
     var file = $('#r_photo') && $('#r_photo').files[0];
     (file ? shrink(file) : Promise.resolve('')).then(function (photo) {
-      return api('reviewSave', { name: f.rname, phone: f.rphone, rating: f.rating, text: f.rtext, photo: photo });
+      return api('reviewSave', { name: f.rname, phone: f.rphone, rating: f.rating, text: f.rtext, photo: photo, consent: true });
     }).then(function () {
-      S.form.rtext = ''; S.form.rating = 0; saveDraft(); render();
+      CONS.review = false; S.form.rtext = ''; S.form.rating = 0; saveDraft(); render();
       $('#rmsg').innerHTML = '<div class="ok">✅ Спасибо! Отзыв отправлен и появится после проверки.</div>';
     }, function (e) { fail(errText(e)); });
   }
@@ -771,6 +812,7 @@
   }
   document.addEventListener('change', function (e) {
     var t = e.target, k = t.getAttribute && t.getAttribute('data-ad');
+    var ck = t.getAttribute && t.getAttribute('data-cons'); if (ck) { CONS[ck] = !!t.checked; if (t.checked) consHint(ck, false); return; }
     if (k) { var id = t.getAttribute('data-id'), a = ad(id); a[k] = t.checked; save(); refreshAd(id); if (S.tab === 'cart') render(); return; }
     if (t.getAttribute && t.getAttribute('data-act') === 'gift') { readForm(); S.form.gift.on = t.checked; saveDraft(); render(); }
     if (t.id === 'g_photo') readForm();
@@ -784,6 +826,10 @@
   window.addEventListener('appinstalled', function () { if (ls('inst_sent')) return; ls('inst_sent', 1); track('install'); flush(); });
   window.addEventListener('hashchange', function () { var m = /^#nabor-(.+)$/.exec(location.hash); if (m) { S.deep = decodeURIComponent(m[1]); tryDeep(true); } });
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); DEFERRED = e; });
+  document.addEventListener('click', function (e) {   // ссылки «Хочу так же» (расчёт по фото) не открываются без согласия
+    var a = e.target.closest && e.target.closest('a[data-need]'); if (!a) return;
+    var k = a.getAttribute('data-need'); if (!CONS[k]) { e.preventDefault(); e.stopPropagation(); consHint(k, true); }
+  }, true);
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act]'); if (!t) return;
     var act = t.getAttribute('data-act'), id = t.getAttribute('data-id');
@@ -805,6 +851,10 @@
       case 'gapply': var gs = S.game.state; if (gs && gs.won && gs.exp > Date.now()) { S.prize = { code: gs.code, text: gs.prize.text, kind: gs.prize.kind, value: gs.prize.value, exp: gs.exp }; ls('prize', S.prize); var gm = $('#gmeta'); if (gm) gm.innerHTML = gameMeta(); } return;
       case 'gtocart': return tab('cart');
       case 'prizex': S.prize = null; ls('prize', null); return render();
+      case 'privacy': e.preventDefault(); return showPolicy();
+      case 'ppclose': var pb = t.closest('.pp-lb'); if (pb) pb.remove(); return;
+      case 'ppdel': var df = $('#ppdelf'); if (df) { df.hidden = !df.hidden; if (!df.hidden) { var pi = $('#pp_phone'); if (pi) pi.focus(); } } return;
+      case 'ppdelsend': return sendDelReq(t);
       case 'newsok': var nb = t.closest('.news-lb'); if (nb) nb.remove(); return;
       case 'upd': if (S.waiting) { S.waiting.postMessage('SKIP_WAITING'); t.textContent = 'Обновляем…'; } else location.reload(); return;
       case 'retry': return loadShop().then(render);

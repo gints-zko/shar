@@ -224,3 +224,10 @@ main{padding-bottom:12px}
 .cg-row{align-items:center}.cg-ph{flex:0 0 64px;height:64px;border-radius:10px;overflow:hidden;background:linear-gradient(160deg,#ffd9ea,#d9ecff)}.cg-del{flex:0 0 auto;font-size:18px}
 .chip.danger{background:#ffe0e4;color:var(--red);border-color:var(--red)}
 
+
+/* ===== v2.1.2: согласие и Политика ===== */
+.cons{align-items:flex-start;font-size:14px;margin:12px 0 4px}.cons input{margin-top:2px}.cons a{color:var(--pri);text-decoration:underline}.cons-hint:empty{display:none}.cons-hint .err{margin:4px 0 8px;font-size:14px}
+.pp-lb .nbox{max-width:560px;width:calc(100% - 32px);position:relative;padding-top:20px}.pp-lb h3{font-size:15px;margin:14px 0 4px}.pp-lb p{font-size:14px;line-height:1.45;margin:0 0 4px}
+.pp-lb .ppx{position:sticky;top:0;right:auto;float:right;background:rgba(0,0,0,.12);color:var(--ink);width:36px;height:36px;font-size:18px;margin:-6px -6px 0 0}
+.ppdel{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.ppdel .btn{width:100%}.ppdel input{width:100%}
+.pplink{color:var(--pri);text-decoration:underline}
