@@ -1,4 +1,4 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.1.3 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.2.0 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -303,7 +303,7 @@
   function drawStock() {
     var h = '<h2>📒 Книга учёта</h2><p class="muted">Штучные фольгированные шары и комплектующие. Склад видите только вы. Если позиция закончилась (0), наборы с ней скрываются сами; после «+1» они возвращаются.</p>' +
       '<input id="st-q" type="search" placeholder="🔍 Поиск по первым буквам" autocomplete="off" value="' + esc(A.q) + '"><div class="chips" id="st-chips"></div><div id="st-list"></div>' +
-      '<div class="adm-row"><button class="btn pri" data-a="stnew">➕ Добавить позицию</button><button class="btn" data-a="stimp">📥 Загрузить список</button></div>';
+      '<div class="adm-row"><button class="btn pri" data-a="stnew">➕ Добавить позицию</button><button class="btn" data-a="stimp">📥 Загрузить список</button></div><button class="btn ai-btn" data-a="aicat" type="button">🤖 Заполнить по каталогу (ИИ)</button>';
     $('.adm-main').innerHTML = h;
     if (!A.stock) { $('#st-list').innerHTML = '<p class="muted">⏳ Загружаю…</p>'; ensureStock().then(function () { if (A && A.view === 'stock') stockList(); }, function (e) { toast(msg(e)); }); return; }
     stockList();
@@ -378,6 +378,7 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для хозяйки (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.2.0', ['✨ «Склад фото / Заготовки» → «✨ Заполнить с помощью ИИ»: отметьте ракурсы одной композиции, введите цену и режим учёта — ИИ (Gemini) предложит описание, состав, метки и раздел. Раздел подтверждается кнопкой «✅ Да, верно».', '🧾 Перед записью в «📒 Книгу учёта» ИИ показывает отчёт со списком позиций: «✅ Подтвердить», «✏️ Исправить» или «🚫 Отмена».', '🙈 Готовая карточка сохраняется ЧЕРНОВИКОМ — опубликуйте её кнопкой «🚀 Опубликовать изменения».', '🤖 В «📒 Книге учёта» — «Заполнить по каталогу (ИИ)»: штучные позиции из «Состава» всех карточек без дублей.']],
     ['v2.1.3', ['🖼️ «Склад фото / Заготовки»: снимки из закрытого канала, сборка набора в одну карточку.', '🎛️ «Фильтры витрины» — свой конструктор категорий и значений.', '➕ «Дополнительные опции» — справочник услуг и выбор опций в карточке набора.', '📝 «Тексты витрины и памятки» — доставка, FAQ, уход; переключатель карточки Онлайн-записи.', '↑ Кнопки «← Назад» и «↑ Вверх» во всех разделах; отступ под «чёлку» iPhone в установленном приложении.']],
     ['v2.1.2', ['🛡️ Политика конфиденциальности на сайте («☰ Ещё» и подвал) и кнопка «Запросить удаление моих данных»: заявка приходит в бот и в лист «Запросы удаления», срок исполнения — не более 15 рабочих дней.',
       '☑️ Пустая галочка согласия на обработку персональных данных: в корзине и «Расчёте по фото», в окне приза «Счастливых карточек» и в форме отзыва. Без галочки форма не отправляется; шлюз отклоняет запросы без согласия.',
@@ -603,6 +604,20 @@
       case 'stpick': stToggle(id); return;
       case 'stdelsel': if (!A.stSel.length) return toast('Отметьте кадры.'); if (!confirm('Удалить отмеченные кадры (' + A.stSel.length + ') со склада? В канале Телеграма они останутся.')) return; call('adm_stashDel', { ids: A.stSel }).then(function () { A.stSel = []; return stashLoad(); }).catch(function (er) { toast(msg(er)); }); return;
       case 'stmake': if (!A.stSel.length) return toast('Отметьте кадры одного заказа.'); lock(t); call('adm_stashTake', { ids: A.stSel }).then(function (r) { A.stSel = []; unlock(t); A.ed = null; setEditor('', true, r.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid }; })); }).catch(function (er) { unlock(t); toast(msg(er)); }); return;
+      case 'stai': return aiStart();
+      case 'aimode': A.ai.mode = t.getAttribute('data-m'); document.querySelectorAll('.ai-mode').forEach(function (b) { b.classList.toggle('on', b === t); }); return;
+      case 'airun': return aiRun();
+      case 'aicatyes': return aiReport();
+      case 'aicatno': return aiPick('Выберите раздел или подраздел одним нажатием.');
+      case 'aicatset': A.ai.cat = id; return aiReport();
+      case 'aiok': return aiOk(t);
+      case 'aiedit': return aiEdit();
+      case 'aireport': aiSync(); return aiReport();
+      case 'aisave': aiSync(); aiClean(); return aiReport();
+      case 'aiadd': aiSync(); A.ai.items.push({ name: '', qty: 1 }); return aiEdit();
+      case 'aidel': aiSync(); A.ai.items.splice(+t.getAttribute('data-i'), 1); return aiEdit();
+      case 'aicancel': A.ai = null; closeModal(); return toast('Отменено: Книга учёта не изменена.');
+      case 'aicat': return aiCatalog();
       case 'cgdel': return catDelAsk(id);
       case 'cgok': return catDelGo(t);
       case 'draftmenu': setDrawer(false); return draftMenu();
@@ -655,7 +670,7 @@
     return call('adm_stash').then(function (r) {
       A.stItems = r.items; var el = $('#st-box'); if (!el) return;
       if (!r.items.length) { el.innerHTML = '<div class="empty">' + (r.channel ? 'Склад пуст. Отправьте фото в закрытый канал — они появятся здесь.' : 'Канал для фото не настроен.') + '</div>'; return; }
-      el.innerHTML = '<div class="adm-pg" id="st-grid"></div><div class="adm-row"><span id="st-n" class="muted"></span></div><button class="btn pri" data-a="stmake" type="button">✨ Собрать в одну карточку</button><button class="btn" data-a="stdelsel" type="button">🗑️ Удалить отмеченные</button>';
+      el.innerHTML = '<div class="adm-pg" id="st-grid"></div><div class="adm-row"><span id="st-n" class="muted"></span></div><button class="btn pri ai-btn" data-a="stai" type="button">✨ Заполнить с помощью ИИ</button><button class="btn" data-a="stmake" type="button">🧩 Собрать в одну карточку (вручную)</button><button class="btn" data-a="stdelsel" type="button">🗑️ Удалить отмеченные</button>';
       stGrid();
     }).catch(function (e) { var el = $('#st-box'); if (el) el.innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; });
   }
@@ -669,6 +684,96 @@
     var ids = it.group ? A.stItems.filter(function (x) { return x.group === it.group; }).map(function (x) { return x.id; }) : [id], on = A.stSel.indexOf(id) < 0;   // пачка из одного альбома отмечается целиком
     ids.forEach(function (i) { var k = A.stSel.indexOf(i); if (on && k < 0) A.stSel.push(i); if (!on && k >= 0) A.stSel.splice(k, 1); });
     stGrid();
+  }
+  /* ---------- v2.2.0: «✨ Заполнить с помощью ИИ» (Склад фото) и «🤖 Заполнить по каталогу (ИИ)» (Книга учёта) ----------
+     ИИ только предлагает. В таблицу и в Книгу учёта что-либо попадает после «✅ Подтвердить»; цена в ИИ не уходит. */
+  function aiNorm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim(); }
+  function catPath(id) { var by = {}, a = [], c, k = 0; cats().forEach(function (x) { by[x.id] = x; }); c = by[id]; while (c && k++ < 8) { a.unshift((c.emoji ? c.emoji + ' ' : '') + c.title); c = c.parent ? by[c.parent] : null; } return a.join(' › '); }
+  function catOk(id) { return cats().some(function (c) { return c.id === id && !c.booking; }); }
+  function aiBusy(txt) { modal('<h2>⏳ ' + esc(txt) + '</h2><p class="muted">Обычно 10–30 секунд. Не закрывайте окно.</p>'); }
+  function aiFail(e) { modal('<h2>⚠️ ИИ не справился</h2><div class="adm-err" style="display:block">' + esc(msg(e)) + '</div><p class="muted">Ничего не записано.</p><button class="btn" data-a="mclose">Закрыть</button>'); }
+  function aiStart() {
+    if (!A.stSel.length) return toast('Отметьте 1, 2, 3 или больше кадров одной композиции.');
+    A.ai = { kind: 'set', ids: A.stSel.slice(), mode: 'stock', price: '', nid: rnd() };
+    modal('<h2>✨ Заполнить с помощью ИИ</h2><p class="muted">Ракурсов: ' + A.stSel.length + '. ИИ разберёт фото и предложит описание, состав, метки и раздел. Цену ИИ не видит и не меняет.</p>' +
+      '<label>Цена набора, ₸ <b>(обязательно)</b></label><input id="ai-price" type="number" inputmode="numeric" min="1" placeholder="Например: 25000">' +
+      '<label>Режим учёта склада</label><div class="ai-modes"><button class="chip ai-mode on" data-a="aimode" data-m="stock" type="button">📦 Набор в наличии (прибавить шары в Книгу учёта)</button><button class="chip ai-mode" data-a="aimode" data-m="order" type="button">📸 Фото с заказа (добавить позиции в Книгу учёта с остатком 0, без прибавления)</button></div>' +
+      '<div id="ed-err" class="adm-err"></div><button class="btn pri ai-btn" data-a="airun" type="button">✨ Запустить ИИ</button><button class="btn" data-a="mclose" type="button">Отмена</button>');
+  }
+  function aiRun() {
+    var pr = parseInt($('#ai-price').value, 10);
+    if (!(pr > 0)) { $('#ed-err').textContent = 'Укажите цену набора в тенге — это обязательное поле.'; return; }
+    A.ai.price = pr; aiBusy('ИИ разбирает фото…');
+    call('adm_aiStash', { ids: A.ai.ids }).then(function (r) {
+      A.ai.res = r; A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); A.ai.cat = catOk(r.category_id) ? r.category_id : '';
+      if (A.ai.cat) aiCatStep(); else aiPick('ИИ не смог уверенно определить раздел — выберите его сами.');
+    }).catch(aiFail);
+  }
+  function aiCatStep() {
+    modal('<h2>📂 Проверьте раздел</h2><p>ИИ считает, что этот набор относится к разделу:</p><p class="ai-cat">' + esc(catPath(A.ai.cat)) + '</p><p>Верно?</p>' +
+      '<button class="btn pri" data-a="aicatyes" type="button">✅ Да, верно</button><button class="btn" data-a="aicatno" type="button">❌ Нет, выбрать другой</button>');
+  }
+  function aiPick(note) {   // окно строится из реально существующих разделов и подразделов сайта
+    var kids = {}; cats().forEach(function (c) { if (c.booking) return; (kids[c.parent || ''] = kids[c.parent || ''] || []).push(c); });
+    function walk(pid, d) { return (kids[pid] || []).map(function (c) { return '<button class="adm-pr ai-pick" style="padding-left:' + (12 + d * 18) + 'px" data-a="aicatset" data-id="' + esc(c.id) + '" type="button"><span>' + esc((c.emoji ? c.emoji + ' ' : '') + c.title) + '</span></button>' + (d < 8 ? walk(c.id, d + 1) : ''); }).join(''); }
+    var h = walk('', 0);
+    modal('<h2>📂 Выберите раздел</h2>' + (note ? '<p class="muted">' + esc(note) + '</p>' : '') + (h || '<p class="muted">Разделов пока нет.</p>') + '<button class="btn" data-a="mclose" type="button">Отмена</button>');
+  }
+  function aiLookup(name) { var k = aiNorm(name), r = (A.stock || []).filter(function (x) { return aiNorm(x[1]) === k; })[0]; return r || null; }
+  function aiSync() {   // забрать правки из окна «Исправить»
+    var ns = document.querySelectorAll('.ai-n'), qs = document.querySelectorAll('.ai-q'); if (!ns.length) return;
+    A.ai.items = Array.prototype.map.call(ns, function (n, i) { return { name: n.value, qty: qs[i] ? qs[i].value : 1 }; });
+  }
+  function aiClean() {   // пустые строки — долой, одинаковые названия объединяются (без дублей)
+    var out = [], idx = {};
+    (A.ai.items || []).forEach(function (x) {
+      var n = String(x.name || '').replace(/\s+/g, ' ').trim(), k = aiNorm(n), q = Math.max(1, Math.min(9999, parseInt(x.qty, 10) || 1)); if (n.length < 2 || !k) return;
+      if (idx[k] !== undefined) { var o = out[idx[k]]; o.qty = A.ai.kind === 'book' ? Math.max(o.qty, q) : o.qty + q; return; } idx[k] = out.length; out.push({ name: n, qty: q });
+    });
+    A.ai.items = out; return out;
+  }
+  function aiReport() {
+    var a = A.ai, set = a.kind === 'set', stockMode = set && a.mode === 'stock', items = aiClean();
+    ensureStock().then(function () {
+      var list = items.map(function (x) {
+        var r = aiLookup(x.name), note = r ? ' <span class="muted">(уже в Книге: ' + r[2] + ' шт' + (stockMode ? ' → станет ' + Math.min(99999, r[2] + x.qty) : ', не меняется') + ')</span>' : ' <span class="muted">(новая позиция' + (stockMode ? '' : ', остаток 0') + ')</span>';
+        return '<li><b>' + esc(x.name) + '</b> — ' + x.qty + ' шт.' + note + '</li>';
+      }).join('');
+      var head = set ? '<p class="muted">Набор №' + esc(a.res.set_no) + ' · ' + esc(catPath(a.cat)) + ' · ' + H.money(a.price) + ' ₸ · ' + (stockMode ? '📦 в наличии: штуки ПРИБАВЯТСЯ' : '📸 фото с заказа: новые позиции с остатком 0') + '</p>' + (a.res.description ? '<p class="ai-desc">' + esc(a.res.description) + '</p>' : '')
+        : '<p class="muted">Разобрано карточек: ' + (a.cards || 0) + (a.truncated ? ' (список очень длинный — разобрана только часть, повторите позже)' : '') + '. Новые позиции получат остаток 0, к карточкам они не привязываются (наборы не скроются сами).</p>';
+      modal('<h2>🧾 Отчёт ИИ</h2>' + head + (items.length ? '<p><b>Добавить в Книгу учёта:</b></p><ul class="ai-list">' + list + '</ul><p><b>Вы подтверждаете?</b></p>' : '<p class="muted">Штучных позиций нет — в Книгу учёта ничего не добавится.</p>') +
+        '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="aiok" type="button">✅ Подтвердить</button><button class="btn" data-a="aiedit" type="button">✏️ Исправить</button><button class="btn" data-a="aicancel" type="button">🚫 Отмена</button>');
+    }).catch(aiFail);
+  }
+  function aiEdit() {
+    var set = A.ai.kind === 'set';
+    modal('<h2>✏️ Исправить список</h2><p class="muted">Название, ' + (set ? 'количество штук в наборе' : 'штук в наборе') + '. Строку можно удалить (✕) или добавить.</p><div id="ai-rows">' + (A.ai.items.length ? A.ai.items.map(function (x, i) {
+      return '<div class="adm-row ai-row"><input class="ai-n" value="' + esc(x.name) + '" placeholder="Название" maxlength="80"><input class="ai-q" type="number" inputmode="numeric" min="1" value="' + esc(x.qty) + '"><button class="chip" data-a="aidel" data-i="' + i + '" type="button">✕</button></div>';
+    }).join('') : '<p class="muted">Список пуст.</p>') + '</div><button class="chip" data-a="aiadd" type="button">➕ Добавить строку</button>' +
+      '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="aisave" type="button">💾 Сохранить</button><button class="btn" data-a="aireport" type="button">← К отчёту</button>');
+  }
+  function aiOk(t) {
+    var a = A.ai; lock(t, '⏳ Записываем…');
+    var done = function (r) { A.stock = null; A.ai = null; return refresh().then(function () { return r; }); };
+    if (a.kind === 'set') {
+      call('adm_aiSetSave', { nid: a.nid, ids: a.ids, price: a.price, mode: a.mode, category: a.cat, description: a.res.description, extra: a.res.extra, filt: a.res.filt, items: aiClean() }).then(done).then(function (r) {
+        modal('<h2>✅ Готово</h2><p>«' + esc(r.title) + '» сохранён как <b>ЧЕРНОВИК</b> (🙈 скрыт с сайта) в разделе «' + esc(catPath(a.cat)) + '», фото: ' + (r.photos || 0) + '.</p>' +
+          '<p>Книга учёта: новых позиций ' + (r.created || 0) + (a.mode === 'stock' ? ', прибавлено к существующим ' + (r.bumped || 0) : ', существующих не тронуто ' + (r.kept || 0)) + '; к карточке привязано позиций: ' + (r.linked || 0) + '.</p>' +
+          '<p class="muted">Чтобы покупатели увидели набор, откройте «☰ Меню админа» и нажмите «🚀 Опубликовать изменения».</p><button class="btn pri" data-a="mclose" type="button">Закрыть</button>');
+      }).catch(function (e) { unlock(t); $('#ed-err').textContent = msg(e); });
+    } else {
+      call('adm_aiBookSave', { items: aiClean() }).then(done).then(function (r) {
+        modal('<h2>✅ Готово</h2><p>В Книгу учёта добавлено новых позиций: ' + (r.created || 0) + (r.kept ? ' (уже были: ' + r.kept + ')' : '') + '. Остаток новых — 0: впишите реальный.</p><button class="btn pri" data-a="mclose" type="button">Закрыть</button>');
+      }).catch(function (e) { unlock(t); $('#ed-err').textContent = msg(e); });
+    }
+  }
+  function aiCatalog() {
+    A.ai = { kind: 'book', mode: 'order' }; aiBusy('ИИ разбирает составы карточек…');
+    call('adm_aiCatalog').then(function (r) {
+      A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); A.ai.cards = r.cards; A.ai.truncated = r.truncated;
+      if (!A.ai.items.length) { modal('<h2>🤖 Разбор каталога</h2><p>Штучных позиций в поле «Состав» не найдено.</p><button class="btn" data-a="mclose" type="button">Закрыть</button>'); A.ai = null; return; }
+      aiReport();
+    }).catch(aiFail);
   }
   function tileEditor2() { var e = A.ed, ti = $('#ed-title').value, em = $('#ed-emoji').value; tileEditor(e.id, e.isNew); $('#ed-title').value = ti; $('#ed-emoji').value = em; A.ed.cover = ''; $('#adm-tpv').innerHTML = tilePrev(); }
 
