@@ -1,11 +1,18 @@
 {
-  "версия": "v2.2.0",
-  "пакет": "millionsharov_uralsk_v2.2.0",
+  "версия": "v2.2.10",
+  "пакет": "millionsharov_uralsk_v2.2.10",
   "адресШлюза": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
-  "адресСайта": "https://gints-zko.github.io/shar/",
-  "ссылкаЗаписи": "https://…",
+  "адресСайта": "",
+  "ссылкаЗаписи": "https://gints-zko.github.io/zko/",
   "имяБота": "",
   "ватсапАдмина": "77774784418",
   "часовойПояс": 5,
-  "apkUrl": ""
+  "apkUrl": "",
+  "контур": "family",
+  "contour": "family",
+  "family": true,
+  "GAS_URL": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
+  "gasUrl": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
+  "REPO_NAME": "zko-onlayn-zapis/shar",
+  "SITE_PROD": "https://gints-zko.github.io/shar/"
 }
