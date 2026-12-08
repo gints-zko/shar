@@ -1,7 +1,7 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.2.10 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.2.11 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
-   Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль хозяйки здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
+   Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль администратора здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
 (function () {
   'use strict';
   var H = window.SHAR; if (!H) return;
@@ -68,7 +68,7 @@
   }
   function loginUI() {
     shell(); $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; setDrawer(false); $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
-    modal('<h2>🔐 Вход для хозяйки</h2>' + pwField('adm-pw') + '<div id="adm-err" class="adm-err"></div><button class="btn pri" data-a="login">Войти</button><button class="btn" data-a="exit">Закрыть</button>');
+    modal('<h2>🔐 Вход для администратора</h2>' + pwField('adm-pw') + '<div id="adm-err" class="adm-err"></div><button class="btn pri" data-a="login">Войти</button><button class="btn" data-a="exit">Закрыть</button>');
     var i = $('#adm-pw'); if (i) { i.focus(); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); }); }
   }
   function doLogin() {
@@ -118,7 +118,7 @@
   function ttlLabel(h) { return h === 0 ? 'выкл.' : h === 12 ? '12 ч' : h === 168 ? '7 дн.' : '30 дн.'; }
   function ttlBox() {
     var cur = A.ttlSel === undefined ? ttlGet() : A.ttlSel, open = !!A.ttlOpen;
-    return '<button class="btn adm-dr-it adm-ttlbar' + (open ? ' on' : '') + '" data-a="ttlbox" type="button" aria-expanded="' + open + '">👑 Мой авто-вход (Хозяйка)<span class="adm-bdg ttlb">' + ttlLabel(ttlGet()) + '</span></button>' +
+    return '<button class="btn adm-dr-it adm-ttlbar' + (open ? ' on' : '') + '" data-a="ttlbox" type="button" aria-expanded="' + open + '">👑 Мой авто-вход (Администратор)<span class="adm-bdg ttlb">' + ttlLabel(ttlGet()) + '</span></button>' +
       (open ? '<div class="adm-ttl">' + [[0, 'Без запоминания'], [12, '12 часов'], [168, 'Неделя (7 дней)'], [720, 'Месяц (30 дней)']].map(function (o) { return '<button class="chip' + (cur === o[0] ? ' on' : '') + '" data-a="ttlset" data-h="' + o[0] + '" type="button">' + o[1] + '</button>'; }).join('') + '<button class="btn" data-a="ttlsave" type="button">💾 Сохранить мой срок</button><small class="muted">«✕ Закрыть» только сворачивает админку, сессия остаётся. Полный выход — «🚪 Выйти».</small></div>' : '');
   }
   function drawDrawer() {
@@ -326,7 +326,22 @@
   /* v2.2.10: три режима книги учёта — общая база, общие действия */
   var ST_MODES = [['list', '📋 Список'], ['price', '📊 Прайс'], ['dirs', '📁 Папки']];
   function stMode() { if (!A.stMode) { var m = ''; try { m = localStorage.getItem('ms_stmode') || ''; } catch (e) {} A.stMode = /^(list|price|dirs)$/.test(m) ? m : 'list'; } return A.stMode; }
-  function stKind(t) {
+  /* тип (папка) позиции хранится в пользовательском значении «_t»; по умолчанию — из названия */
+  function bkKind(t, r) { var e = {}; try { e = r && r[7] ? JSON.parse(r[7]) : {}; } catch (x) {} if (e._t) return e._t; return stKindAuto(t); }
+  var ST_TYPES = ['Цифры', 'Латекс', 'Фольга', 'Упаковка и грузики', 'Прочее'];
+  function stExtraFields(r) {
+    var e = {}; try { e = r[7] ? JSON.parse(r[7]) : {}; } catch (x) {}
+    var f = [{ id: 'ed-k', v: bkKind(r[1], r), label: 'Папка (тип): ' + ST_TYPES.join(' / ') }];
+    (A.stCols || []).forEach(function (c) { f.push({ id: 'ed-x-' + c.id, v: e[c.id] || '', label: c.name }); });
+    return f;
+  }
+  function stExtraRead(r) {
+    var e = {}; try { e = r[7] ? JSON.parse(r[7]) : {}; } catch (x) {} var o = {}, k = ($('#ed-k') || {}).value || '';
+    k = ST_TYPES.filter(function (t) { return norm(t) === norm(k); })[0] || ''; if (k && k !== stKindAuto(r[1])) o._t = k;
+    (A.stCols || []).forEach(function (c) { var el = $('#ed-x-' + c.id), v = el ? el.value.trim() : (e[c.id] || ''); if (v) o[c.id] = v; });
+    return o;
+  }
+  function stKindAuto(t) {
     var n = norm(t);
     if (/(^|[^а-я])(цифр|цифра)/.test(n) || /^\d\s/.test(n)) return 'Цифры';
     if (/фольг|звезд|сердц|круг|фигур|ходяч/.test(n)) return 'Фольга';
@@ -359,7 +374,8 @@
   }
   function stCls(r) { return r[2] === 0 ? (r[3] & 1 ? ' ref' : ' zero') : isLow(r) ? ' low' : ''; }
   function stLine(r) {
-    return '<div class="adm-st adm-st1' + stCls(r) + '" data-id="' + esc(r[0]) + '"><button class="adm-sn" data-a="stedit" data-id="' + esc(r[0]) + '" type="button">' + esc(r[1]) + '</button>' + stQty(r) + stBcn(r) + '<button class="adm-b" data-a="stfind" data-id="' + esc(r[0]) + '" title="Найти в наборах" type="button">🔗</button><button class="adm-b" data-a="stdel" data-id="' + esc(r[0]) + '" title="Удалить" type="button">🗑️</button></div>';
+    var id = esc(r[0]);
+    return '<div class="adm-st adm-st1' + stCls(r) + '" data-id="' + id + '"><div class="st-top"><button class="adm-sn" data-a="stedit" data-id="' + id + '" type="button">' + esc(r[1]) + '</button></div><div class="st-bot">' + stQty(r) + stBcn(r) + '<button class="adm-b" data-a="stfind" data-id="' + id + '" title="Найти в наборах" type="button">🔗</button><button class="adm-b" data-a="stedit" data-id="' + id + '" title="Изменить" type="button">✏️</button><button class="adm-b" data-a="stdel" data-id="' + id + '" title="Удалить" type="button">🗑️</button></div></div>';
   }
   function stCell(r, k, v, cls) { return '<td class="' + (cls || '') + '"><input class="st-in" type="text" inputmode="decimal" data-st="' + k + '" data-id="' + esc(r[0]) + '" value="' + esc(v === 0 || v === '' || v === undefined ? '' : v) + '" placeholder="—"></td>'; }
   function stTable(list) {
@@ -375,7 +391,7 @@
     return h + '</tbody></table></div><button class="chip" data-a="stcoladd" type="button">➕ Колонка</button>';
   }
   function stDirs(list) {
-    var order = ['Цифры', 'Латекс', 'Фольга', 'Упаковка и грузики', 'Прочее'], g = {}; list.forEach(function (r) { (g[stKind(r[1])] = g[stKind(r[1])] || []).push(r); });
+    var order = ['Цифры', 'Латекс', 'Фольга', 'Упаковка и грузики', 'Прочее'], g = {}; list.forEach(function (r) { var k0 = bkKind(r[1], r); (g[k0] = g[k0] || []).push(r); });
     A.stShut = A.stShut || {}; var q = !!norm(A.q);
     return order.filter(function (k) { return g[k]; }).map(function (k) {
       var shut = !q && A.stShut[k];
@@ -461,9 +477,10 @@
     box.addEventListener('click', function (e) { if (Date.now() - NOCLICK < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
 
-  /* ---------- «🛠️ Обновления админки» — техническое для хозяйки (посетителям не показывается) ---------- */
+  /* ---------- «🛠️ Обновления админки» — техническое для администратора (посетителям не показывается) ---------- */
   var ADM_NEWS = [
-    ['v2.2.10', ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только хозяйка), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).', '🎛️ Совместимость с Единым пультом v1.1.1.']],
+    ['v2.2.11', ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.']],
+    ['v2.2.10', ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).', '🎛️ Совместимость с Единым пультом v1.1.1.']],
     ['v2.2.9', ['🧠 Единый движок ИИ — Google Gemini Flash (Latest); ключ только в «Свойствах скрипта».','🧪 «Тест ИИ»: ожидание до 20 секунд и реальная причина ошибки от шлюза.']],
     ['v2.2.8', ['📒 Книга учёта: понятная кнопка маячка — «🔕 Без маячка» (тёмно-серая с рамкой) и «🔔 Маячок <5» (изумрудная).']],
     ['v2.2.7', ['⚙️ Меню: сверху «Каталог», «Готовые наборы», «Склад фото», «Книга учёта», «Заказы», «Статистика»; в плашке настроек — только разовые разделы.','📒 Книга учёта: позиция в 2 этажа — название и «В N наборах» / «Найти в наборах» сверху, «−1 | число | +1» и маячок 🔔 / 🚫 снизу.','📊 Статистика: список частых запросов к ИИ-чату за 30 дней.']],
@@ -479,8 +496,8 @@
       '☑️ Пустая галочка согласия на обработку персональных данных: в корзине и «Расчёте по фото», в окне приза «Счастливых карточек» и в форме отзыва. Без галочки форма не отправляется; шлюз отклоняет запросы без согласия.',
       '📋 В листах «Заказы», «Отзывы» и «Игра» новый столбец «согласие_пд»: «Согласие ПД: Да, дата и время (UTC+5)».']],
     ['v2.1.1', ['☰ Сверху одна тонкая панель, все разделы — в левой шторке «☰ Меню админа» (кнопка или свайп от левого края; закрыть — по затемнению, крестиком или свайпом влево). Яркая точка на кнопке — есть неопубликованные правки.',
-      '🧹 «Очистить черновики»: удалить последнее загруженное / за сегодня / за вчера. Только неопубликованное, с предпросмотром количества и паролем хозяйки. Кнопки «Сбросить черновик» и «Очистить тестовые наборы и фото» убраны.',
-      '🗂️ «Управление каталогом»: список опубликованных наборов с поиском и поштучное окончательное удаление (🗑️) с паролем хозяйки. Склад и статистика не затрагиваются. В обычном редактировании кнопки удаления набора больше нет — для временного скрытия есть «🙈 Скрыть с сайта».']],
+      '🧹 «Очистить черновики»: удалить последнее загруженное / за сегодня / за вчера. Только неопубликованное, с предпросмотром количества и паролем администратора. Кнопки «Сбросить черновик» и «Очистить тестовые наборы и фото» убраны.',
+      '🗂️ «Управление каталогом»: список опубликованных наборов с поиском и поштучное окончательное удаление (🗑️) с паролем администратора. Склад и статистика не затрагиваются. В обычном редактировании кнопки удаления набора больше нет — для временного скрытия есть «🙈 Скрыть с сайта».']],
     ['v2.1.0', ['🌐 Адрес сайта определяется сам по тому, где открыта страница: после переезда на новый логин GitHub ссылки на наборы (#nabor-…) и кнопка «Поделиться» подхватят новый адрес без правок.',
       '⬆️ Кнопка «Наверх» в длинных списках; игра скрывает плавающую кнопку, пока открыта сама игра.',
       '✨ «Что нового» для покупателей теперь короткое; всё техническое — здесь.']],
@@ -491,14 +508,15 @@
       '📝 У набора «Описание» и отдельный «Состав» (по строкам).',
       '📊 Админская статистика: сумма заказов, избранное, ТОП-5, установки приложения; «🔄 Начать новый период отсчёта» (история сохраняется). Ваши устройства в счёт не попадают.',
       '🎁 «Настройка игры»: общий выключатель и список призов.',
-      '🧹 «Очистить тестовые наборы и фото»: с паролем хозяйки (в v2.1.1 заменено на «Очистить черновики»).']]
+      '🧹 «Очистить тестовые наборы и фото»: с паролем администратора (в v2.1.1 заменено на «Очистить черновики»).']]
   ];
   function drawANews() {
-    $('.adm-main').innerHTML = '<h2>🛠️ Обновления админки</h2>' + ADM_NEWS.map(function (v) { return '<div class="box"><h3>' + esc(v[0]) + '</h3><ul class="news">' + v[1].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join('');
+    var full = (window.SHAR_NEWS || []).map(function (n) { return '<details class="box"><summary><b>' + esc(n.v) + '</b> ' + esc(n.d || '') + '</summary><ul class="news">' + (Array.isArray(n.items) ? n.items : []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>'; }).join('');
+    $('.adm-main').innerHTML = '<h2>🛠️ Обновления админки и журнал версий</h2>' + ADM_NEWS.map(function (v) { return '<div class="box"><h3>' + esc(v[0]) + '</h3><ul class="news">' + v[1].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '<h3>📜 Журнал версий</h3>' + full;
   }
   /* ---------- админская статистика ---------- */
   function drawAStats() {
-    $('.adm-main').innerHTML = '<h2>📊 Статистика для хозяйки</h2><div id="as-body"><p class="muted">⏳ Загружаю…</p></div>';
+    $('.adm-main').innerHTML = '<h2>📊 Статистика для администратора</h2><div id="as-body"><p class="muted">⏳ Загружаю…</p></div>';
     call('adm_stats').then(function (r) { A.st = r; A.stPer = A.stPer || 'today'; stBody(); }).catch(function (x) { var el = $('#as-body'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
   function stBody() {
@@ -530,7 +548,7 @@
       unlock(b); if (S.shop && S.shop.settings) S.shop.settings.game = !!r.on; H.render(); toast(r.on ? '✅ Игра включена' : '⏸ Игра выключена');
     }).catch(function (x) { unlock(b); er.textContent = msg(x); });
   }
-  /* ---------- «🧹 Очистить черновики»: только неопубликованное, с предпросмотром и паролем хозяйки ---------- */
+  /* ---------- «🧹 Очистить черновики»: только неопубликованное, с предпросмотром и паролем администратора ---------- */
   function plural(n, a, b, c) { var m = n % 100, k = n % 10; return (m > 10 && m < 15) ? c : k === 1 ? a : (k > 1 && k < 5) ? b : c; }
   function cntText(r) {
     var a = []; if (r.sets) a.push(r.sets + ' ' + plural(r.sets, 'набор', 'набора', 'наборов')); if (r.photos) a.push(r.photos + ' фото');
@@ -552,7 +570,7 @@
       }
       modal('<h2>' + DC_NAME[mode] + '</h2><p><b>Будет удалено неопубликованных: ' + esc(cntText(r)) + '.</b> Опубликованные товары не затронутся.</p>' +
         (r.names && r.names.length ? '<p class="muted">' + r.names.map(esc).join(', ') + '</p>' : '') +
-        '<label>Пароль хозяйки для подтверждения</label>' + pwField('dc-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="dcok" data-m="' + esc(mode) + '">🧹 Да, удалить</button><button class="btn" data-a="draftmenu">⬅️ Назад</button>');
+        '<label>Пароль администратора для подтверждения</label>' + pwField('dc-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="dcok" data-m="' + esc(mode) + '">🧹 Да, удалить</button><button class="btn" data-a="draftmenu">⬅️ Назад</button>');
     }).catch(function (x) { unlock(b); var er = $('#ed-err'); if (er) er.textContent = msg(x); });
   }
   function draftGo(b) {
@@ -566,14 +584,14 @@
   /* ---------- «🗂️ Управление каталогом»: поштучное удаление опубликованных наборов ---------- */
   function setLabel(x) { var auto = 'Набор №' + x.no; return x.no ? (x.title === auto ? auto : auto + ' («' + x.title + '»)') : '«' + x.title + '»'; }
   function drawCatalog() {
-    $('.adm-main').innerHTML = '<h2>🗂️ Управление каталогом · 🛍️ Мини-витрина</h2><p class="muted">Здесь только уже опубликованные наборы. Кнопка «🗑️» удаляет набор окончательно — по одному, с паролем хозяйки. Склад и статистика не затрагиваются. Чтобы лишь временно убрать набор у покупателей, используйте «🙈 Скрыть с сайта».</p>' +
+    $('.adm-main').innerHTML = '<h2>🗂️ Управление каталогом · 🛍️ Мини-витрина</h2><p class="muted">Здесь только уже опубликованные наборы. Кнопка «🗑️» удаляет набор окончательно — по одному, с паролем администратора. Склад и статистика не затрагиваются. Чтобы лишь временно убрать набор у покупателей, используйте «🙈 Скрыть с сайта».</p>' +
       '<input id="cg-q" type="search" placeholder="Поиск: «№1» или название" autocomplete="off"><div id="cg-list"><p class="muted">⏳ Загружаю…</p></div>';
     call('adm_catalog').then(function (r) { A.cg = r.items; if (A.view === 'catalog') catList(); }).catch(function (x) { var el = $('#cg-list'); if (el) el.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
   function catDelAsk(id) {
     var x = (A.cg || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
     modal('<h2>🗑️ Удаление набора</h2><p>Удалить <b>' + esc(setLabel(x)) + '</b> из опубликованного каталога навсегда?</p><p class="muted">Набор исчезнет с витрины и из рабочего списка «Товары». Склад и статистика не затрагиваются.</p>' +
-      '<label>Пароль хозяйки для подтверждения</label>' + pwField('cg-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="cgok" data-id="' + esc(id) + '">🗑️ Да, удалить навсегда</button><button class="btn" data-a="mclose">Отмена</button>');
+      '<label>Пароль администратора для подтверждения</label>' + pwField('cg-pw') + '<div id="ed-err" class="adm-err"></div><button class="btn danger" data-a="cgok" data-id="' + esc(id) + '">🗑️ Да, удалить навсегда</button><button class="btn" data-a="mclose">Отмена</button>');
   }
   function catDelGo(b) {
     var id = b.getAttribute('data-id'), pw = $('#cg-pw').value, er = $('#ed-err'); if (!pw) { er.textContent = 'Введите пароль.'; return; }
@@ -674,13 +692,14 @@
         var n = parseInt($('#ed-n').value, 10); if (isNaN(n) || n < 0) { $('#ed-err').textContent = 'Введите число от 0.'; return; }
         var prev = r1[2]; call('adm_stockAdj', { id: id, qty: n }).then(function (x) { r1[2] = x.qty; if (r1[2] > 0) r1[3] = (r1[3] || 0) & ~1; A.bdT = 0; A.deficit = x.deficit; closeModal(); stockList(); badgesLoad(); drawBanner(); stockNote(r1, prev, x); if (x.changed) refresh(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
       });
-      case 'stedit': var r2 = qtyOf(id); return ask('Позиция', [{ id: 'ed-t', v: r2[1], label: 'Название' }, { id: 'ed-c', num: 1, v: r2[4] || '', label: 'Себестоимость, ₸ (видите только вы)' }, { id: 'ed-p', num: 1, v: r2[5] || '', label: 'Цена, ₸' }, { id: 'ed-a', num: 1, v: r2[6], label: '% сборки (пусто — по умолчанию)' }], function () {
-        call('adm_stockSave', { id: id, title: $('#ed-t').value, cost: $('#ed-c').value, price: $('#ed-p').value, asm: $('#ed-a').value }).then(function () { r2[1] = $('#ed-t').value.trim(); r2[4] = +$('#ed-c').value || 0; r2[5] = +$('#ed-p').value || 0; r2[6] = $('#ed-a').value === '' ? '' : +$('#ed-a').value; closeModal(); stockList(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
+      case 'stedit': var r2 = qtyOf(id); return ask('Позиция', [{ id: 'ed-t', v: r2[1], label: 'Название' }, { id: 'ed-c', num: 1, v: r2[4] || '', label: 'Себестоимость, ₸ (видите только вы)' }, { id: 'ed-p', num: 1, v: r2[5] || '', label: 'Цена, ₸' }, { id: 'ed-a', num: 1, v: r2[6], label: '% сборки (пусто — по умолчанию)' }].concat(stExtraFields(r2)), function () {
+        call('adm_stockSave', { id: id, title: $('#ed-t').value, cost: $('#ed-c').value, price: $('#ed-p').value, asm: $('#ed-a').value, extra: stExtraRead(r2) }).then(function () { r2[1] = $('#ed-t').value.trim(); r2[4] = +$('#ed-c').value || 0; r2[5] = +$('#ed-p').value || 0; r2[6] = $('#ed-a').value === '' ? '' : +$('#ed-a').value; r2[7] = JSON.stringify(stExtraRead(r2)) === '{}' ? '' : JSON.stringify(stExtraRead(r2)); closeModal(); stockList(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
       }, '<button class="btn danger" data-a="stdel" data-id="' + esc(id) + '">🗑 Удалить позицию</button>');
       case 'stdel': if (!confirm('Удалить позицию из Книги учёта? Она отвяжется от наборов.')) return;
         call('adm_stockDel', { id: id }).then(function (x) { A.stock = A.stock.filter(function (r) { return r[0] !== id; }); A.deficit = x.deficit; closeModal(); stockList(); drawBanner(); refresh(); }).catch(function (er) { toast(msg(er)); }); return;
-      case 'stnew': A.snid = rnd(); return ask('Новая позиция', [{ id: 'ed-t', label: 'Название', ph: 'Например: Шар-сердце красный 45 см' }, { id: 'ed-n', num: 1, label: 'Сколько штук', v: 0 }], function () {
-        call('adm_stockSave', { nid: A.snid, title: $('#ed-t').value, qty: $('#ed-n').value }).then(function (x) { A.stock.push([x.id, $('#ed-t').value.trim(), Math.max(0, parseInt($('#ed-n').value, 10) || 0), (parseInt($('#ed-n').value, 10) || 0) > 0 ? 0 : 1]); A.deficit = x.deficit; closeModal(); stockList(); A.bdT = 0; badgesLoad(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
+      case 'stnew': A.snid = rnd(); return ask('Новая позиция', [{ id: 'ed-t', label: 'Название', ph: 'Например: Шар-сердце красный 45 см' }, { id: 'ed-n', num: 1, label: 'Сколько штук', v: 0 }, { id: 'ed-c', num: 1, label: 'Себестоимость, ₸' }, { id: 'ed-p', num: 1, label: 'Цена, ₸' }, { id: 'ed-a', num: 1, label: '% сборки (пусто — по умолчанию)' }, { id: 'ed-k', label: 'Папка (тип): ' + ST_TYPES.join(' / '), ph: 'Пусто — определится по названию' }].concat((A.stCols || []).map(function (c) { return { id: 'ed-x-' + c.id, label: c.name }; })), function () {
+        var nr = [null, $('#ed-t').value.trim(), 0, 0, 0, 0, '', ''], ex = stExtraRead(nr), exs = Object.keys(ex).length ? JSON.stringify(ex) : '';
+        call('adm_stockSave', { nid: A.snid, title: $('#ed-t').value, qty: $('#ed-n').value, cost: $('#ed-c').value, price: $('#ed-p').value, asm: $('#ed-a').value, extra: ex }).then(function (x) { A.stock.push([x.id, $('#ed-t').value.trim(), Math.max(0, parseInt($('#ed-n').value, 10) || 0), (parseInt($('#ed-n').value, 10) || 0) > 0 ? 0 : 1, +$('#ed-c').value || 0, +$('#ed-p').value || 0, $('#ed-a').value === '' ? '' : +$('#ed-a').value, exs]); A.deficit = x.deficit; closeModal(); stockList(); A.bdT = 0; badgesLoad(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
       });
       case 'stimp': return ask('Загрузить список', [{ id: 'ed-l', area: 1, label: 'Каждая позиция с новой строки: «Название; количество»', ph: 'Шар-сердце красный; 12\nЗвезда золото; 5' }], function () {
         call('adm_stockImport', { text: $('#ed-l').value }).then(function (x) { A.stock = null; return ensureStock().then(function () { closeModal(); stockList(); toast('Добавлено: ' + x.added + (x.skipped ? ', пропущено (дубли/пустые): ' + x.skipped : '')); refresh(); }); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
@@ -1204,7 +1223,7 @@
   function aiLoad() { return call('adm_aiCfg').then(function (r) { A.aic = r; }); }
   function drawAiSet() {
     var c = A.aic; if (!c) { $('.adm-main').innerHTML = '<h2>🤖 ИИ-помощник витрины</h2><p class="muted">⏳ Загружаю…</p>'; return aiLoad().then(function () { if (A.view === 'aiset') drawAiSet(); }).catch(function (e) { $('.adm-main').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; }); }
-    $('.adm-main').innerHTML = '<h2>🤖 ИИ-помощник витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт хозяйке в WhatsApp.</p></div>' +
+    $('.adm-main').innerHTML = '<h2>🤖 ИИ-помощник витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт администратору в WhatsApp.</p></div>' +
       '<div class="box"><div class="adm-row"><button class="chip" data-a="ailist" data-id="allow" type="button">✅ Разрешения (' + c.allow.length + ')</button><button class="chip" data-a="ailist" data-id="deny" type="button">🚫 Запреты (' + c.deny.length + ')</button></div></div>' +
       '<div class="box"><h3>📜 Паспорт правил</h3><p class="muted">Дополнительные указания ИИ (о магазине, акциях, стиле). Жёсткие правила безопасности выше этих указаний.</p><textarea id="ai-pass" rows="8" maxlength="4000">' + esc(c.passport) + '</textarea><small id="ai-pcnt" class="muted">' + String(c.passport || '').length + ' / 4000 символов</small><button class="btn pri" data-a="aipass" type="button">💾 Сохранить паспорт</button></div>' +
       '<div class="box"><h3>🧪 Тест ИИ</h3><p class="muted">Работает даже при выключенном помощнике — покупатели его не видят.</p><div class="adm-row"><input id="ai-tq" placeholder="Например: хочу арку на день рождения дочки" maxlength="300"><button class="chip" data-a="aitest" type="button">🧪 Проверить</button></div><div id="ai-tr"></div></div>' +
@@ -1256,7 +1275,7 @@
       case 'aitog': return call('adm_aiSet', { on: !A.aic.on }).then(function () { A.aic.on = !A.aic.on; drawAiSet(); toast(A.aic.on ? '🟢 ИИ-помощник включён' : '⚪ ИИ-помощник выключен'); return H.loadShop(); }).catch(function (x) { toast(msg(x)); });
       case 'ailist': return aiListModal(id);
       case 'aipass': return call('adm_aiSet', { passport: val('ai-pass') }).then(function () { A.aic.passport = val('ai-pass'); toast('✅ Паспорт сохранён'); }).catch(function (x) { toast(msg(x)); });
-      case 'aitest': var q2 = val('ai-tq').trim(); if (!q2) return; lock(t, '⏳'); return Promise.race([call('ai_chat', { messages: [{ role: 'user', text: q2 }] }), new Promise(function (_, rj) { setTimeout(function () { rj({ code: 'ai_timeout' }); }, 20000); })]).then(function (r) { unlock(t); $('#ai-tr').innerHTML = '<div class="box"><b>Ответ:</b><br>' + esc(r.reply).replace(/\n/g, '<br>') + '<div class="muted">Наборов: ' + (r.products || []).map(function (p) { return esc(p.title) + ' — ' + H.money(p.price) + ' ₸'; }).join('; ') + (r.want_order ? ' · предложит оформить заказ' : '') + (r.handoff ? ' · передаст хозяйке в WhatsApp' : '') + '</div></div>'; }).catch(function (x) { unlock(t); $('#ai-tr').innerHTML = info(esc(msg(x)), true); });
+      case 'aitest': var q2 = val('ai-tq').trim(); if (!q2) return; lock(t, '⏳'); return Promise.race([call('ai_chat', { messages: [{ role: 'user', text: q2 }] }), new Promise(function (_, rj) { setTimeout(function () { rj({ code: 'ai_timeout' }); }, 20000); })]).then(function (r) { unlock(t); $('#ai-tr').innerHTML = '<div class="box"><b>Ответ:</b><br>' + esc(r.reply).replace(/\n/g, '<br>') + '<div class="muted">Наборов: ' + (r.products || []).map(function (p) { return esc(p.title) + ' — ' + H.money(p.price) + ' ₸'; }).join('; ') + (r.want_order ? ' · предложит оформить заказ' : '') + (r.handoff ? ' · передаст администратору в WhatsApp' : '') + '</div></div>'; }).catch(function (x) { unlock(t); $('#ai-tr').innerHTML = info(esc(msg(x)), true); });
       case 'aikeys': var mp = val('sx-m'), gk = val('sx-g').trim(); if (!mp || !gk) { $('#sx-r').innerHTML = info('Введите мастер-пароль и ключ.', true); return; } if (!/^[A-Za-z0-9_.\-]{20,160}$/.test(gk)) { $('#sx-r').innerHTML = info('Ключ Gemini: допустимы латиница, цифры, «_», «-» и «.» (форматы AIza… и AQ.…).', true); return; } lock(t); return call('sys_secrets', { master: mp, geminiKey: gk }).then(function (r) { unlock(t); $('#sx-m').value = ''; $('#sx-g').value = ''; A.aic = null; $('#sx-r').innerHTML = info('✅ Обновлено: ' + esc((r.updated || []).join(', '))); return aiLoad().then(function () { var m = $('#sx-r').innerHTML; drawAiSet(); $('#sx-r').innerHTML = m; }); }).catch(function (x) { unlock(t); $('#sx-r').innerHTML = info(esc(msg(x)), true); });
     }
   }

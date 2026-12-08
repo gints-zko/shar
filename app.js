@@ -2,7 +2,7 @@
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.2.10';
+  var VER = 'v2.2.11';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '' };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
@@ -41,7 +41,7 @@
     bad_master: 'Неверный пароль.', promo_bad: 'Такого промокода нет или он уже не действует.', promo_empty: 'Введите промокод.', bad_gift_name: 'Укажите имя получателя подарка.', bad_gift_phone: 'Телефон получателя указан неверно.'
   };
   Object.assign(ERR, {
-    adm_bad: 'Пароль не подошёл.', adm_locked: 'Вход временно заблокирован.', adm_auth: 'Сессия закончилась — войдите снова.', adm_nopw: 'Пароль хозяйки ещё не записан в шлюз (пульт автора → «ОБНОВИТЬ ОБЛАЧНЫЙ ШЛЮЗ»).',
+    adm_bad: 'Пароль не подошёл.', adm_locked: 'Вход временно заблокирован.', adm_auth: 'Сессия закончилась — войдите снова.', adm_nopw: 'Пароль администратора ещё не записан в шлюз (пульт автора → «ОБНОВИТЬ ОБЛАЧНЫЙ ШЛЮЗ»).',
     not_empty: 'В плитке есть вложенные плитки или наборы — сначала перенесите или удалите их.', too_deep: 'Слишком много этажей.', too_short: 'Слишком коротко — минимум 2 знака.', no_stock: 'Позиция не найдена.', no_cat: 'Плитка не найдена.', no_product: 'Набор не найден.',
     no_photo_chat: 'Бот ещё не знает, куда слать фото: откройте бота и отправьте /start.', photo_tg: 'Телеграм не принял фото.', bad_qty: 'Введите число.',
     game_off: 'Игра сейчас выключена.', game_over: 'На сегодня попытки закончились — приходите завтра!', bad_cell: 'Эта карточка уже открыта.', bad_dev: 'Не удалось определить устройство. Обновите страницу.',
@@ -123,7 +123,7 @@
   function topCats() { return cats().filter(function (c) { return !c.parent; }); }
   function descIds(id, d) { var out = [id]; if ((d || 0) < 8) subsOf(id).forEach(function (c) { out = out.concat(descIds(c.id, (d || 0) + 1)); }); return out; }
   function countIn(id) { var ids = descIds(id); return ((S.shop && S.shop.products) || []).filter(function (p) { return ids.indexOf(p.category) >= 0; }).length; }
-  /* ----- v2.1.3: панель «🎛️ Фильтр» (категории задаёт хозяйка в админке) ----- */
+  /* ----- v2.1.3: панель «🎛️ Фильтр» (категории задаёт администратор в админке) ----- */
   function fCats() { return ((S.shop && S.shop.filters) || []).filter(function (f) { return f.values && f.values.length; }); }
   function priceRange(label) {
     var t = String(label).toLowerCase(), n = (t.replace(/\s/g, '').match(/\d+/g) || []).map(Number);
@@ -417,7 +417,7 @@
     return h;
   }
   /* ----- вкладка «Ещё» ----- */
-  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы'], ['whatsnew', '✨', 'Что нового (' + VER + ')', '']];
+  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы']];
   function backBtn() { return '<button class="btn back" data-act="more">← Назад в «Ещё»</button>'; }
   function viewMore() {
     var bu = bookUrl();
@@ -490,7 +490,6 @@
       case 'install': return viewInstall();
       case 'stats': return backBtn() + viewStats();
       case 'game': return backBtn() + viewGame();
-      case 'whatsnew': return backBtn() + whatsNewHTML();
       case 'reviews': return backBtn() + viewReviews();
     }
     return viewMore();
@@ -507,8 +506,9 @@
     '📝 У наборов есть описание и состав, а в сообщении WhatsApp — ссылка на набор и фото.',
     '📲 Улучшенные фото: на iPhone больше нет обрезанных картинок в плитках.',
     '⬆️ Кнопка «Наверх» в длинных списках.'];
-  var NEWS_LOG = [
-    { v: 'v2.2.10', d: '08.12.2026', items: ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только хозяйка), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).'] },
+  var NEWS_LOG = window.SHAR_NEWS = [
+    { v: 'v2.2.11', d: '08.12.2026', items: ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.'] },
+    { v: 'v2.2.10', d: '08.12.2026', items: ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).'] },
     { v: 'v2.2.9', d: '07.12.2026', items: ['🧠 ИИ работает на одной модели — Google Gemini Flash (Latest); при сбое Google шлюз возвращает понятную причину.'] },
     { v: 'v2.2.8', d: '07.12.2026', items: ['💬 ИИ-чат: ручной ввод не падает в ошибку — ждём шлюз до 30 сек («⏳ Подбираю лучшие наборы...»), при задержке или потере сети сразу подбираем наборы из каталога без ИИ; строка ввода очищается в момент нажатия «➤».','👁️ «Смотреть набор» в карточке чата снова открывает полное окно набора.','🎁 Мини-игра: когда попытки кончились, через 0,8 сек показываем, где прятались призы.'] },
     { v: 'v2.2.7', d: '07.12.2026', items: ['💬 ИИ-чат: поле ввода на всю ширину, справа кнопка «➤» 44×44; подсказки сверху снова нажимаются и сразу запускают подбор.','🔥 Топ подсказок общий для всех покупателей: копится в Google Таблице, на старте — «Девочке», «Мальчику», «На выписку», «До 15 000 ₸».'] },
@@ -546,7 +546,7 @@
     } else if (!S.revErr) h += '<div class="empty">Загружаем отзывы…</div>';
     var rt = S.form.rating || 0;
     h += '<div class="box"><h3>Оставить отзыв</h3><div class="stars">' + [1, 2, 3, 4, 5].map(function (i) { return '<button data-act="star" data-id="' + i + '" class="' + (i <= rt ? 'on' : '') + '">★</button>'; }).join('') + '</div>' +
-      '<label>Ваше имя</label><input id="r_name" value="' + esc(S.form.rname || '') + '"><label>Телефон (на сайте не показывается — его видит только хозяйка при проверке)</label><input id="r_phone" type="tel" placeholder="+7 777 123 45 67" value="' + esc(S.form.rphone || '') + '"><label>Отзыв</label><textarea id="r_text">' + esc(S.form.rtext || '') + '</textarea>' +
+      '<label>Ваше имя</label><input id="r_name" value="' + esc(S.form.rname || '') + '"><label>Телефон (на сайте не показывается — его видит только администратор при проверке)</label><input id="r_phone" type="tel" placeholder="+7 777 123 45 67" value="' + esc(S.form.rphone || '') + '"><label>Отзыв</label><textarea id="r_text">' + esc(S.form.rtext || '') + '</textarea>' +
       '<label>Фото (по желанию)</label><input id="r_photo" type="file" accept="image/*"><div id="rmsg"></div>' + consBox('review') + '<button class="btn pri" style="width:100%;margin-top:10px" data-act="sendrev">⭐ Отправить отзыв</button><p class="muted">Отзыв появится на сайте после проверки.</p></div>';
     return h;
   }
@@ -1235,7 +1235,7 @@
       AIW.msgs.map(function (m) {
         var x = '<div class="aim ' + (m.role === 'user' ? 'usr' : 'bot') + '">' + esc(m.text) + '</div>';
         if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('');
-        if (m.handoff) x += '<div class="aic"><small>Это лучше обсудить напрямую с менеджером (хозяйкой).</small>' + aiWaHTML('Здравствуйте! Хочу индивидуальный заказ: ' + (m.wish || aiWish() || 'нужна консультация')) + '</div>';
+        if (m.handoff) x += '<div class="aic"><small>Это лучше обсудить напрямую с менеджером (администратором).</small>' + aiWaHTML('Здравствуйте! Хочу индивидуальный заказ: ' + (m.wish || aiWish() || 'нужна консультация')) + '</div>';
         return x;
       }).join('') + (AIW.busy ? '<div class="aim bot aiwait">⏳ Подбираю лучшие наборы...</div>' : '') + '</div>' + (AIW.order ? aiOrderHTML(AIW.order) : aiResumeHTML()) +
       (AIW.err ? '<div class="err">' + esc(AIW.err) + '</div>' : '') + '</div>' +
@@ -1360,7 +1360,7 @@
       if (S.sub === 'gallery') loadGallery();
       tryDeep(true);
       watchSW();
-      var seenV = ls('seenVer'); if (seenV !== VER) { ls('seenVer', VER); if (seenV) showNews(); }
+      var seenV = ls('seenVer'); if (seenV !== VER) { ls('seenVer', VER); }
     });
   }
   boot();
