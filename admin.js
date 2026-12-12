@@ -1,4 +1,4 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.2.11 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.2.14 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль администратора здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -108,7 +108,7 @@
     liveSet(A.lvOk !== false, A.lvTxt || '');
     drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else if (A.view === 'filters') drawFilters(); else if (A.view === 'options') drawOptions(); else if (A.view === 'texts') drawTexts(); else if (A.view === 'stash') drawStash(); else if (A.view === 'crm') drawCrm(); else if (A.view === 'ready') drawReady(); else if (A.view === 'aiset') drawAiSet(); else drawFloors();
+    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else if (A.view === 'filters') drawFilters(); else if (A.view === 'options') drawOptions(); else if (A.view === 'texts') drawTexts(); else if (A.view === 'stash') drawStash(); else if (A.view === 'crm') drawCrm(); else if (A.view === 'ready') drawReady(); else if (A.view === 'aiset') drawAiSet(); else if (A.view === 'seo') drawSeo(); else drawFloors();
     H.hydrate();
   }
 
@@ -130,7 +130,7 @@
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
       it('catalog', '🛍️ Управление каталогом') + it('ready', '⚡ Готовые наборы на витрине') + it('stash', '🖼️ Склад фото / Заготовки') + it('stock', '📒 Книга учёта') + it('crm', '📋 Заказы • CRM и Финансы') + it('astats', '📊 Статистика') +
       '<button class="btn adm-dr-it adm-ttlbar' + (A.setOpen ? ' on' : '') + '" data-a="setbox" type="button" aria-expanded="' + !!A.setOpen + '">⚙️ Настройки сайта и доп. модули<span class="adm-bdg ttlb">' + (A.setOpen ? '▲' : '▼') + '</span></button>' +
-      (A.setOpen ? '<div class="adm-setin">' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('aiset', '🤖 Настройка ИИ') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
+      (A.setOpen ? '<div class="adm-setin">' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('seo', '🚀 SEO и Продвижение') + it('aiset', '🤖 Настройка ИИ (Илона)') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
   }
@@ -185,14 +185,16 @@
   }
 
   /* ---------- фото: сжатие и отправка в чат бота ---------- */
-  function compress(file) {
+  function compress(file, forceJpeg) {
     return new Promise(function (res, rej) {
       var img = new Image(), url = URL.createObjectURL(file);
       img.onload = function () {
         var k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        var q = 0.85, d = c.toDataURL('image/jpeg', q); while (d.length > 1400000 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+        var mt = forceJpeg ? 'image/jpeg' : 'image/webp', q = 0.82, d = c.toDataURL(mt, q);   // v2.2.12: лёгкий WebP, если браузер умеет, иначе JPEG
+        if (d.indexOf('data:' + mt) !== 0) { mt = 'image/jpeg'; d = c.toDataURL(mt, q); }
+        while (d.length > 1400000 && q > 0.4) { q -= 0.1; d = c.toDataURL(mt, q); }
         res(d);
       };
       img.onerror = function () { URL.revokeObjectURL(url); rej({ code: 'bad_photo' }); };
@@ -202,7 +204,8 @@
   function uploadFile(file, label) {
     var idHint = A.nextPhoto; A.nextPhoto++;
     toast('⏳ Фото №' + idHint + ': сжимаю и загружаю…', 8000);
-    return compress(file).then(function (d) { return call('adm_photoUp', { data: d, label: label || '' }).then(function (r) { LOCAL[r.t] = d; LOCAL[r.f] = d; if (+r.pid >= A.nextPhoto) A.nextPhoto = +r.pid + 1; toast('✅ Фото №' + r.pid + ' загружено', 1800); return { t: r.t, f: r.f, pid: r.pid }; }); });
+    function up(d) { return call('adm_photoUp', { data: d, label: label || '' }).then(function (r) { LOCAL[r.t] = d; LOCAL[r.f] = d; if (+r.pid >= A.nextPhoto) A.nextPhoto = +r.pid + 1; toast('✅ Фото №' + r.pid + ' загружено (' + Math.round(d.length * 0.75 / 1024) + ' КБ)', 1800); return { t: r.t, f: r.f, pid: r.pid }; }); }
+    return compress(file).then(function (d) { return up(d).catch(function (er) { if (d.indexOf('data:image/webp') === 0) return compress(file, true).then(up); throw er; }); });
   }
   function thumb(x, cls) { var d = LOCAL[x.t]; return d ? '<img class="' + (cls || '') + '" src="' + d + '" alt="">' : '<span class="adm-th"' + ' data-fid="' + esc(x.t) + '"></span>'; }
 
@@ -240,7 +243,21 @@
     ensureStock().then(function () { setForm(); }, function (e) { toast(msg(e)); });
   }
   function qtyOf(id) { var r = (A.stock || []).filter(function (x) { return x[0] === id; })[0]; return r ? r : null; }
-  function setForm() {
+  /* v2.2.12: автосейв черновика карточки (описание, состав, цена, скидка) — переживает сбой и перезагрузку */
+  function cardDraftKey() { return A && A.ed && A.ed.kind === 'set' ? 'card_' + (A.ed.id || 'new') : ''; }
+  function cardDraftSave(t) {
+    var k = cardDraftKey(); if (!k || !t || !/^ed-(desc|comp|base|disc)$/.test(t.id || '')) return;
+    var v = {}; ['ed-desc', 'ed-comp', 'ed-base', 'ed-disc'].forEach(function (id) { var el = $('#' + id); if (el) v[id] = el.value; }); v.t = Date.now();
+    try { H.ls('cdraft', Object.assign(H.ls('cdraft') || {}, (function () { var o = {}; o[k] = v; return o; })())); } catch (x) {}
+  }
+  function cardDraftClear() { var k = cardDraftKey(); if (!k) return; try { var m = H.ls('cdraft') || {}; delete m[k]; H.ls('cdraft', m); } catch (x) {} }
+  function cardDraftRestore() {
+    var k = cardDraftKey(); if (!k) return; var m = H.ls('cdraft') || {}, v = m[k]; if (!v || Date.now() - v.t > 7 * 864e5) return;
+    var n = 0; ['ed-desc', 'ed-comp', 'ed-base', 'ed-disc'].forEach(function (id) { var el = $('#' + id); if (el && v[id] !== undefined && el.value !== v[id]) { el.value = v[id]; n++; } });
+    if (n) toast('♻️ Восстановлен несохранённый черновик карточки', 4000);
+  }
+  function setForm() { setForm0(); cardDraftRestore(); }
+  function setForm0() {
     var e = A.ed, p = e.p;
     modal('<h2>' + (p ? '✏️ ' + esc(p.title) : '➕ Новый набор') + '</h2>' + (p ? '' : '<p class="muted">Название присвоится само: «Набор №' + A.nextSet + '». Номера идут только вперёд.</p>') +
       '<label>Фото (с телефона)</label><div id="ed-photos"></div><label class="btn" for="adm-file">📷 Добавить фото</label><input id="adm-file" type="file" accept="image/*" multiple hidden>' +
@@ -302,7 +319,7 @@
     var e = A.ed, er = $('#ed-err');
     if (e.up) { er.textContent = 'Дождитесь окончания загрузки фото.'; return; }
     var b = $('#ed-save'); if (e.busy) return; e.busy = 1; lock(b); er.textContent = '';
-    call('adm_prodSave', setPayload()).then(function (r) {
+    call('adm_prodSave', setPayload()).then(function (r) { cardDraftClear();
       return refresh().then(function () {
         modal('<h2>✅ Сохранено</h2><p>«' + esc(r.title) + '» записан в черновик.' + (e.hidden ? ' Набор скрыт с сайта.' : '') + '</p><p class="muted">Чтобы покупатели увидели изменения, нажмите «✅ Опубликовать изменения».</p>' +
           '<button class="btn pri" data-a="newset">➕ Создать ещё один набор</button><button class="btn" data-a="mclose">Закрыть</button>');
@@ -380,12 +397,12 @@
   function stCell(r, k, v, cls) { return '<td class="' + (cls || '') + '"><input class="st-in" type="text" inputmode="decimal" data-st="' + k + '" data-id="' + esc(r[0]) + '" value="' + esc(v === 0 || v === '' || v === undefined ? '' : v) + '" placeholder="—"></td>'; }
   function stTable(list) {
     var cols = A.stCols || [], ex = function (r) { try { return r[7] ? JSON.parse(r[7]) : {}; } catch (e) { return {}; } };
-    var h = '<div class="st-def">% сборки по умолчанию: <input class="st-in st-defin" id="st-asm" type="text" inputmode="decimal" value="' + (A.stAsm || '') + '" placeholder="0"> %</div><div class="st-tw"><table class="st-tb"><thead><tr><th class="st-fix">Наименование</th><th>Себестоимость ₸</th><th>Цена ₸</th><th>% сборки</th>' +
+    var h = '<div class="st-def">% сборки по умолчанию: <input class="st-in st-defin" id="st-asm" type="text" inputmode="decimal" value="' + (A.stAsm || '') + '" placeholder="0"> %</div><div class="st-tw"><table class="st-tb"><thead><tr><th class="st-fix">Наименование</th><th>1. Себестоимость ₸</th><th>2. Цена (базовая) ₸</th><th>3. % работы / сборки</th><th>4. Окончательная цена ₸</th><th>Маржа</th>' +
       cols.map(function (c) { return '<th>' + esc(c.name) + ' <button class="st-x" data-a="stcoldel" data-c="' + esc(c.id) + '" title="Убрать колонку" type="button">×</button></th>'; }).join('') +
       '<th>Остаток</th><th></th><th></th></tr></thead><tbody>';
     list.forEach(function (r) {
       var e = ex(r);
-      h += '<tr class="' + stCls(r).trim() + '"><td class="st-fix"><button class="adm-sn" data-a="stedit" data-id="' + esc(r[0]) + '" type="button">' + esc(r[1]) + '</button></td>' + stCell(r, 'cost', r[4]) + stCell(r, 'price', r[5]) + stCell(r, 'asm', r[6]) +
+      h += '<tr class="' + stCls(r).trim() + '"><td class="st-fix"><button class="adm-sn" data-a="stedit" data-id="' + esc(r[0]) + '" type="button">' + esc(r[1]) + '</button></td>' + stCell(r, 'cost', r[4]) + stCell(r, 'price', r[5]) + stCell(r, 'asm', r[6]) + stCell(r, 'fin', stFinOf(r)) + '<td class="st-mg muted">' + marginTxt(r[4], stFinOf(r)) + '</td>' +
         cols.map(function (c) { return stCell(r, 'x:' + c.id, e[c.id] || ''); }).join('') + '<td>' + stQty(r) + '</td><td>' + stBcn(r) + '</td><td class="st-ac">' + '<button class="adm-b" data-a="stfind" data-id="' + esc(r[0]) + '" title="Найти в наборах" type="button">🔗</button><button class="adm-b" data-a="stedit" data-id="' + esc(r[0]) + '" type="button">✏️</button><button class="adm-b" data-a="stdel" data-id="' + esc(r[0]) + '" type="button">🗑️</button></td></tr>';
     });
     return h + '</tbody></table></div><button class="chip" data-a="stcoladd" type="button">➕ Колонка</button>';
@@ -407,11 +424,48 @@
     box.innerHTML = (shown.length ? (md === 'price' ? stTable(shown) : md === 'dirs' ? stDirs(shown) : shown.map(stLine).join('')) : '<p class="muted">Ничего не найдено.</p>') + (list.length > lim ? '<p class="muted">Показано ' + lim + ' из ' + list.length + ' — уточните поиск.</p>' : '');
     var tw = box.querySelector('.st-tw'); if (tw) tw.scrollLeft = sx;
   }
+  /* ---------- v2.2.12: 4-польный калькулятор Прайса: Цена · % работы · Окончательная цена (+ Себестоимость → маржа) ---------- */
+  function nz(v) { v = String(v === undefined || v === null ? '' : v).replace(/\s/g, '').replace(',', '.'); return v === '' || isNaN(+v) ? null : +v; }
+  function calc3(price, pct, fin, last, defPct) {   // last — две последние изменённые клавиши ('price' | 'pct' | 'fin'); третья считается
+    var res = { price: price, pct: pct, fin: fin }, eff = pct === null ? (+defPct || 0) : pct, tgt;
+    if (last.length >= 2) tgt = ['price', 'pct', 'fin'].filter(function (k) { return last.indexOf(k) < 0; })[0];
+    else tgt = last[0] === 'fin' ? 'price' : 'fin';
+    if (tgt === 'fin' && price !== null) res.fin = Math.round(price * (1 + eff / 100));
+    else if (tgt === 'price' && fin !== null) res.price = Math.round(fin / (1 + eff / 100) * 100) / 100;
+    else if (tgt === 'pct' && price > 0 && fin !== null) res.pct = Math.round((fin / price - 1) * 1000) / 10;
+    res.tgt = tgt; return res;
+  }
+  function marginTxt(cost, fin) { return cost > 0 && fin > 0 ? (fin - cost >= 0 ? '+' : '') + H.money(fin - cost) + ' ₸' : '—'; }
+  function stLive(t) {   // таблица Прайса: пересчёт строки по мере ввода
+    var k = t.getAttribute('data-st'), key = { price: 'price', asm: 'pct', fin: 'fin' }[k], tr = t.closest ? t.closest('tr') : null;
+    if (!tr) return false;
+    var q = function (x) { return tr.querySelector('[data-st="' + x + '"]'); }, cost = nz((q('cost') || {}).value);
+    if (k === 'cost') { var cm = tr.querySelector('.st-mg'); if (cm) cm.textContent = marginTxt(cost, nz(q('fin').value)); return true; }
+    if (!key) return false;
+    var last = (tr.getAttribute('data-last') || '').split(',').filter(Boolean).filter(function (x) { return x !== key; }); last.push(key); last = last.slice(-2); tr.setAttribute('data-last', last.join(','));
+    var r = calc3(nz(q('price').value), nz(q('asm').value), nz(q('fin').value), last, A.stAsm);
+    if (r.tgt === 'fin' && r.fin !== null) q('fin').value = r.fin; if (r.tgt === 'price' && r.price !== null) q('price').value = r.price; if (r.tgt === 'pct' && r.pct !== null) q('asm').value = r.pct;
+    var mg = tr.querySelector('.st-mg'); if (mg) mg.textContent = marginTxt(cost, nz(q('fin').value));
+    return true;
+  }
+  function stMdLive(t) {   // форма «Позиция»: те же правила
+    var map = { 'ed-p': 'price', 'ed-a': 'pct', 'ed-f': 'fin' }, key = map[t.id]; if (!key && t.id !== 'ed-c') return false;
+    A.edLast = A.edLast || [];
+    var g = function (id) { return nz(($('#' + id) || {}).value); };
+    if (key) { A.edLast = A.edLast.filter(function (x) { return x !== key; }); A.edLast.push(key); A.edLast = A.edLast.slice(-2); var r = calc3(g('ed-p'), g('ed-a'), g('ed-f'), A.edLast, A.stAsm); if (r.tgt === 'fin' && r.fin !== null) $('#ed-f').value = r.fin; if (r.tgt === 'price' && r.price !== null) $('#ed-p').value = r.price; if (r.tgt === 'pct' && r.pct !== null) $('#ed-a').value = r.pct; }
+    var mg = $('#ed-mg'); if (mg) mg.textContent = '💰 Чистая маржа (Окончательная − Себестоимость): ' + marginTxt(g('ed-c'), g('ed-f'));
+    return true;
+  }
+  function stFinOf(r) { var eff = r[6] === '' || r[6] === undefined ? (+A.stAsm || 0) : +r[6]; return r[5] > 0 ? Math.round(r[5] * (1 + eff / 100)) : ''; }
+  function stCalcFields(r) {
+    return [{ id: 'ed-f', num: 1, v: r ? stFinOf(r) : '', label: 'Окончательная цена, ₸ (её видит клиент и берёт Илона). Введите любые два из трёх: Цена · % · Окончательная — третье посчитается' }, { raw: '<div id="ed-mg" class="muted"></div>' }];
+  }
   function stSaveCell(t) {
     var r = qtyOf(t.getAttribute('data-id')), k = t.getAttribute('data-st'); if (!r) return; var v = t.value.trim().replace(',', '.'), pl = { id: r[0], title: r[1] };
     if (v && isNaN(+v)) { toast('Введите число.'); t.value = ''; return; }
-    var n = v === '' ? '' : Math.max(0, Math.round(+v * 10) / 10);
-    if (k === 'cost') { pl.cost = n; r[4] = +n || 0; } else if (k === 'price') { pl.price = n; r[5] = +n || 0; } else if (k === 'asm') { pl.asm = n; r[6] = n; }
+    var n = v === '' ? '' : Math.max(0, Math.round(+v * 100) / 100);
+    if (k === 'cost') { pl.cost = n; r[4] = +n || 0; }
+    else if (k === 'price' || k === 'asm' || k === 'fin') { var tr = t.closest('tr'), pv = nz(tr.querySelector('[data-st="price"]').value), av = nz(tr.querySelector('[data-st="asm"]').value); pl.price = pv === null ? '' : pv; pl.asm = av === null ? '' : av; r[5] = +pl.price || 0; r[6] = pl.asm; }
     else { var id = k.slice(2), e = {}; try { e = r[7] ? JSON.parse(r[7]) : {}; } catch (x) {} if (t.value.trim()) e[id] = t.value.trim().slice(0, 60); else delete e[id]; pl.extra = e; r[7] = Object.keys(e).length ? JSON.stringify(e) : ''; }
     call('adm_stockSave', pl).catch(function (er) { toast(msg(er)); });
   }
@@ -431,7 +485,7 @@
     else if (prev === 0 && r[2] > 0 && a.sets.length) toast('👁️ Позиция снова есть. Наборы вернутся на витрину, если не хватает нечего другого: ' + names, 5000);
   }
   function ask(title, fields, onOk, extra) {
-    modal('<h2>' + title + '</h2>' + fields.map(function (f) { return (f.label ? '<label>' + f.label + '</label>' : '') + (f.area ? '<textarea id="' + f.id + '" placeholder="' + esc(f.ph || '') + '" style="min-height:160px">' + esc(f.v || '') + '</textarea>' : '<input id="' + f.id + '" ' + (f.num ? 'type="number" inputmode="numeric" min="0"' : '') + ' value="' + esc(f.v === undefined ? '' : f.v) + '" placeholder="' + esc(f.ph || '') + '">'); }).join('') +
+    modal('<h2>' + title + '</h2>' + fields.map(function (f) { if (f.raw) return f.raw; return (f.label ? '<label>' + f.label + '</label>' : '') + (f.area ? '<textarea id="' + f.id + '" placeholder="' + esc(f.ph || '') + '" style="min-height:160px">' + esc(f.v || '') + '</textarea>' : '<input id="' + f.id + '" ' + (f.num ? 'type="number" inputmode="numeric" min="0"' : '') + ' value="' + esc(f.v === undefined ? '' : f.v) + '" placeholder="' + esc(f.ph || '') + '">'); }).join('') +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="askok">Сохранить</button>' + (extra || '') + '<button class="btn" data-a="mclose">Отмена</button>');
     A.askOk = onOk;
   }
@@ -479,6 +533,9 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для администратора (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.2.14', ['🔘 «Помощь ИИ»: режим учёта склада — настоящие кружки 🔘/⚪, выбор виден всем кнопкам.', '🪪 SEO-паспорт «Кому / Повод» больше не выбрасывает из админки.', '✏️ «Изменить» на каждой карточке набора в «Управлении каталогом».', '🎨 SEO-кнопки друг под другом; светлая шапка Прайса в тёмной теме.']],
+    ['v2.2.13', ['🎨 Меню «Настройки сайта и доп. модули»: кнопки больше не слипаются (отступы 8 px).','📊 Прайс: колонка «Название» снова читается в тёмной и светлой теме.','🏆 Статистика: в ТОП-5 фото, название, цена и клик по строке открывает карточку набора.','👩🏻‍🎨 Илона говорит в женском роде, живее и проще; термины — только если гость заговорил на них первым.','🎛️ В «Настройке ИИ (Илона)» редактор кнопок и чипсов чата: Вкл/Выкл, текст, раздел, «Кому», «Повод», тег, бюджет.','🪪 SEO-паспорт карточки (Кому / Повод), «⚡ Автозаполнить SEO и теги поиска для всех карточек» и строгие анти-конфликты подбора.']],
+    ['v2.2.12', ['👩🏻‍🎨 Илона — виртуальный ИИ-декоратор: фактуры и палитры шаров; в расчётах использует только «Окончательную цену ₸» из Прайса, себестоимости не видит.','📊 Прайс: 4 поля (Себестоимость, Цена, % работы, Окончательная цена), живой расчёт по любым двум значениям и чистая маржа.','✍️ Генератор карточек ИИ: поле «Правки и обязательные детали», чипсы фактур, «🔄 Пересобрать всё заново» и «✨ Переписать только описание».','🖼️ Фото сжимаются в лёгкий WebP прямо в браузере; черновик карточки сохраняется автоматически.','🚀 Новый раздел «SEO и Продвижение»: адрес, график, рейтинг, 2ГИС, коды вебмастеров, UTM-ссылки, sitemap.xml и robots.txt, отзывы по районам, допродажи.','📈 «Статистика» показывает источники переходов (?from=instagram / 2gis / whatsapp).']],
     ['v2.2.11', ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.']],
     ['v2.2.10', ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).', '🎛️ Совместимость с Единым пультом v1.1.1.']],
     ['v2.2.9', ['🧠 Единый движок ИИ — Google Gemini Flash (Latest); ключ только в «Свойствах скрипта».','🧪 «Тест ИИ»: ожидание до 20 секунд и реальная причина ошибки от шлюза.']],
@@ -524,10 +581,11 @@
     el.innerHTML = '<div class="chips">' + Object.keys(r.names).map(function (k) { return '<button class="chip' + (A.stPer === k ? ' on' : '') + '" data-a="asper" data-p="' + k + '">' + esc(r.names[k]) + '</button>'; }).join('') + '</div>' +
       '<div class="box stg"><div><b>' + d.visitors + '</b>👥 уникальных устройств</div><div><b>' + d.views + '</b>👁 просмотров</div><div><b>' + d.wa + '</b>🟢 клики WhatsApp</div><div><b>' + d.orders + '</b>🧾 заказов</div></div>' +
       '<div class="box"><b>Сумма заказов: ' + H.money(d.sum) + ' ₸</b><br><span class="muted">❤️ В избранное добавлено: ' + d.favs + '</span><br><span class="muted">📲 Установок приложения на телефон: ' + d.installs + '</span></div>' +
-      '<div class="box"><h3>🏆 ТОП-5 наборов</h3>' + (d.top.length ? d.top.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.title) + '</span><b>' + t.score + ' б. · кликов: ' + t.clicks + '</b></div>'; }).join('') : '<span class="muted">Пока нет данных.</span>') + '</div>' +
-      '<div class="box"><h3>🤖 Частые запросы к ИИ-чату (30 дней)</h3>' + ((r.aiq || []).length ? r.aiq.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.q) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока нет запросов.</span>') + '</div>' +
+      '<div class="box"><h3>🏆 ТОП-5 наборов</h3>' + (d.top.length ? d.top.map(function (t, i) { return '<button class="adm-top5" data-a="top5open" data-id="' + esc(t.id || '') + '" type="button"><span class="t5p"' + (t.ph ? ' data-fid="' + esc(t.ph) + '"' : '') + '>' + (t.ph ? '' : '🎈') + '</span><span class="t5n"><b>' + (i + 1) + '. ' + esc(t.title) + '<span class="t5c">' + esc(t.id || '') + '</span></b><i>' + (t.price > 0 ? H.money(t.price) + ' ₸' : 'цена по запросу') + ' · ' + t.score + ' б. · кликов: ' + t.clicks + '</i></span></button>'; }).join('') : '<span class="muted">Пока нет данных.</span>') + '</div>' +
+      '<div class="box"><h3>🔗 Источники переходов (30 дней)</h3>' + ((r.src || []).length ? r.src.map(function (t) { return '<div class="adm-st"><span class="adm-sn">' + esc({ instagram: '📷 Instagram', '2gis': '🗺️ 2ГИС', whatsapp: '🟢 WhatsApp', google: 'Google', yandex: 'Яндекс', telegram: 'Telegram', tiktok: 'TikTok', other: 'Другое' }[t.src] || t.src) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока пусто: раздайте ссылки с метками из «🚀 SEO и Продвижение».</span>') + '</div>' +
+      '<div class="box"><h3>🤖 Частые запросы к Илоне (30 дней)</h3>' + ((r.aiq || []).length ? r.aiq.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.q) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока нет запросов.</span>') + '</div>' +
       '<p class="muted">' + (r.start ? 'Отсчёт ведётся с ' + esc(r.start) + '.' : 'Отсчёт ведётся с самого начала.') + ' Ваши устройства (где вы входили в режим администратора) в статистику не попадают.</p>' +
-      '<button class="btn danger" data-a="asreset">🔄 Начать новый период отсчёта</button>';
+      '<button class="btn danger" data-a="asreset">🔄 Начать новый период отсчёта</button>'; H.hydrate();
   }
   /* ---------- настройка игры ---------- */
   var TIERN = { 1: 'Лёгкий (70%)', 2: 'Средний (25%)', 3: 'Джекпот (5%)' };
@@ -604,6 +662,9 @@
 
   /* ---------- события ---------- */
   function onInput(e) {
+    if (e.target && e.target.dataset && e.target.dataset.st && stLive(e.target)) return;
+    if (e.target && /^ed-(c|p|a|f)$/.test(e.target.id || '') && $('#ed-mg') && stMdLive(e.target)) return;
+    cardDraftSave(e.target);
     if (e.target && e.target.id === 'ai-pass') { var pc = $('#ai-pcnt'); if (pc) pc.textContent = e.target.value.length + ' / 4000 символов'; }
     var t = e.target;
     if (t.id === 'st-q') { A.q = t.value; stockList(); }
@@ -692,15 +753,15 @@
         var n = parseInt($('#ed-n').value, 10); if (isNaN(n) || n < 0) { $('#ed-err').textContent = 'Введите число от 0.'; return; }
         var prev = r1[2]; call('adm_stockAdj', { id: id, qty: n }).then(function (x) { r1[2] = x.qty; if (r1[2] > 0) r1[3] = (r1[3] || 0) & ~1; A.bdT = 0; A.deficit = x.deficit; closeModal(); stockList(); badgesLoad(); drawBanner(); stockNote(r1, prev, x); if (x.changed) refresh(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
       });
-      case 'stedit': var r2 = qtyOf(id); return ask('Позиция', [{ id: 'ed-t', v: r2[1], label: 'Название' }, { id: 'ed-c', num: 1, v: r2[4] || '', label: 'Себестоимость, ₸ (видите только вы)' }, { id: 'ed-p', num: 1, v: r2[5] || '', label: 'Цена, ₸' }, { id: 'ed-a', num: 1, v: r2[6], label: '% сборки (пусто — по умолчанию)' }].concat(stExtraFields(r2)), function () {
+      case 'stedit': var r2 = qtyOf(id); ask('Позиция', [{ id: 'ed-t', v: r2[1], label: 'Название' }, { id: 'ed-c', num: 1, v: r2[4] || '', label: 'Себестоимость, ₸ (видите только вы)' }, { id: 'ed-p', num: 1, v: r2[5] || '', label: 'Цена, ₸' }, { id: 'ed-a', num: 1, v: r2[6], label: '% работы / сборки (пусто — по умолчанию)' }].concat(stCalcFields(r2), stExtraFields(r2)), function () {
         call('adm_stockSave', { id: id, title: $('#ed-t').value, cost: $('#ed-c').value, price: $('#ed-p').value, asm: $('#ed-a').value, extra: stExtraRead(r2) }).then(function () { r2[1] = $('#ed-t').value.trim(); r2[4] = +$('#ed-c').value || 0; r2[5] = +$('#ed-p').value || 0; r2[6] = $('#ed-a').value === '' ? '' : +$('#ed-a').value; r2[7] = JSON.stringify(stExtraRead(r2)) === '{}' ? '' : JSON.stringify(stExtraRead(r2)); closeModal(); stockList(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
-      }, '<button class="btn danger" data-a="stdel" data-id="' + esc(id) + '">🗑 Удалить позицию</button>');
+      }, '<button class="btn danger" data-a="stdel" data-id="' + esc(id) + '">🗑 Удалить позицию</button>'); A.edLast = []; stMdLive({ id: 'ed-c' }); return;
       case 'stdel': if (!confirm('Удалить позицию из Книги учёта? Она отвяжется от наборов.')) return;
         call('adm_stockDel', { id: id }).then(function (x) { A.stock = A.stock.filter(function (r) { return r[0] !== id; }); A.deficit = x.deficit; closeModal(); stockList(); drawBanner(); refresh(); }).catch(function (er) { toast(msg(er)); }); return;
-      case 'stnew': A.snid = rnd(); return ask('Новая позиция', [{ id: 'ed-t', label: 'Название', ph: 'Например: Шар-сердце красный 45 см' }, { id: 'ed-n', num: 1, label: 'Сколько штук', v: 0 }, { id: 'ed-c', num: 1, label: 'Себестоимость, ₸' }, { id: 'ed-p', num: 1, label: 'Цена, ₸' }, { id: 'ed-a', num: 1, label: '% сборки (пусто — по умолчанию)' }, { id: 'ed-k', label: 'Папка (тип): ' + ST_TYPES.join(' / '), ph: 'Пусто — определится по названию' }].concat((A.stCols || []).map(function (c) { return { id: 'ed-x-' + c.id, label: c.name }; })), function () {
+      case 'stnew': A.snid = rnd(); ask('Новая позиция', [{ id: 'ed-t', label: 'Название', ph: 'Например: Шар-сердце красный 45 см' }, { id: 'ed-n', num: 1, label: 'Сколько штук', v: 0 }, { id: 'ed-c', num: 1, label: 'Себестоимость, ₸' }, { id: 'ed-p', num: 1, label: 'Цена, ₸' }, { id: 'ed-a', num: 1, label: '% работы / сборки (пусто — по умолчанию)' }].concat(stCalcFields(null), [{ id: 'ed-k', label: 'Папка (тип): ' + ST_TYPES.join(' / '), ph: 'Пусто — определится по названию' }], (A.stCols || []).map(function (c) { return { id: 'ed-x-' + c.id, label: c.name }; })), function () {
         var nr = [null, $('#ed-t').value.trim(), 0, 0, 0, 0, '', ''], ex = stExtraRead(nr), exs = Object.keys(ex).length ? JSON.stringify(ex) : '';
         call('adm_stockSave', { nid: A.snid, title: $('#ed-t').value, qty: $('#ed-n').value, cost: $('#ed-c').value, price: $('#ed-p').value, asm: $('#ed-a').value, extra: ex }).then(function (x) { A.stock.push([x.id, $('#ed-t').value.trim(), Math.max(0, parseInt($('#ed-n').value, 10) || 0), (parseInt($('#ed-n').value, 10) || 0) > 0 ? 0 : 1, +$('#ed-c').value || 0, +$('#ed-p').value || 0, $('#ed-a').value === '' ? '' : +$('#ed-a').value, exs]); A.deficit = x.deficit; closeModal(); stockList(); A.bdT = 0; badgesLoad(); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
-      });
+      }); A.edLast = []; stMdLive({ id: 'ed-c' }); return;
       case 'stimp': return ask('Загрузить список', [{ id: 'ed-l', area: 1, label: 'Каждая позиция с новой строки: «Название; количество»', ph: 'Шар-сердце красный; 12\nЗвезда золото; 5' }], function () {
         call('adm_stockImport', { text: $('#ed-l').value }).then(function (x) { A.stock = null; return ensureStock().then(function () { closeModal(); stockList(); toast('Добавлено: ' + x.added + (x.skipped ? ', пропущено (дубли/пустые): ' + x.skipped : '')); refresh(); }); }).catch(function (er) { $('#ed-err').textContent = msg(er); });
       });
@@ -717,7 +778,7 @@
       case 'drawer': return setDrawer(true);
       case 'drclose': return setDrawer(false);
       case 'catalog': setDrawer(false); A.view = 'catalog'; return draw();
-      case 'stash': case 'filters': case 'options': case 'texts': setDrawer(false); A.view = a; return draw();
+      case 'stash': case 'filters': case 'options': case 'texts': case 'seo': setDrawer(false); A.view = a; return draw();
       case 'ftag': var fk = t.getAttribute('data-k'), fv = t.getAttribute('data-v'), fa = ed.filt[fk] || (ed.filt[fk] = []), fx = fa.indexOf(fv); if (fx >= 0) fa.splice(fx, 1); else fa.push(fv); if (!fa.length) delete ed.filt[fk]; return setFiltDraw();
       case 'optcommon': ed.opts = ''; return setOptsDraw();
       case 'opttog': var oi = optIds(ed), ox = oi.indexOf(id); if (!ed.opts) oi = (A.shop.options || []).map(function (o) { return o.id; }), ox = oi.indexOf(id); if (ox >= 0) oi.splice(ox, 1); else oi.push(id); ed.opts = oi.length ? oi.join(',') : '-'; return setOptsDraw();
@@ -788,6 +849,58 @@
     });
   }
   /* ---------- v2.1.3: тексты витрины и памятки ---------- */
+  /* ---------- v2.2.12: «🚀 SEO и Продвижение» ---------- */
+  function seoBase() { var d = (A.site && A.site.domain) || ''; return (d ? d.replace(/\/?$/, '/') : H.siteBase()); }
+  function seoProducts() { return ((A.shop && A.shop.products) || []).filter(function (p) { return !p.hidden; }); }
+  function xmlEsc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function seoSitemap() {
+    var b = seoBase(), d = new Date().toISOString().slice(0, 10), u = [b].concat(seoProducts().map(function (p) { return b + '?item=' + encodeURIComponent(H.itemSlug(p)); }));
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + u.map(function (x, i) { return '  <url><loc>' + xmlEsc(x) + '</loc><lastmod>' + d + '</lastmod><priority>' + (i ? '0.7' : '1.0') + '</priority></url>'; }).join('\n') + '\n</urlset>\n';
+  }
+  function seoRobots() { return 'User-agent: *\nAllow: /\nDisallow: /gateway/\nSitemap: ' + seoBase() + 'sitemap.xml\n'; }
+  function seoHeadSnippet() { var s0 = A.site || {}; return (s0.gsc ? '<meta name="google-site-verification" content="' + s0.gsc + '">\n' : '') + (s0.ywm ? '<meta name="yandex-verification" content="' + s0.ywm + '">\n' : ''); }
+  function seoCopy(txt, ok) {
+    function fb() { try { var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('✅ ' + ok); } catch (e) { window.prompt('Скопируйте:', txt); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('✅ ' + ok); }, fb); else fb();
+  }
+  function seoDownload() {
+    [['sitemap.xml', seoSitemap(), 'application/xml'], ['robots.txt', seoRobots(), 'text/plain']].forEach(function (f, i) {
+      setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f[1]], { type: f[2] + ';charset=utf-8' })); a.download = f[0]; document.body.appendChild(a); a.click(); a.remove(); }, i * 400);
+    });
+    toast('⬇️ Скачиваются sitemap.xml и robots.txt — положите их в корень сайта (или это сделает Единый пульт при выгрузке)', 5000);
+  }
+  function seoTemplate(t) {   // запасной шаблон без ИИ: поисковое описание + Alt для наборов, у которых их ещё нет
+    var have = (S.shop && S.shop.settings && S.shop.settings.seo_items) || {}, o = {}, n = 0;
+    seoProducts().forEach(function (p) {
+      if (have[p.id] && have[p.id].d) return; var c = String(p.compound || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3).join(', '), lab = /№/.test(p.title) ? p.title : p.title;
+      o[p.id] = { d: (lab + ' — воздушные шары в Уральске' + (c ? ': ' + c : '') + '. ' + (p.price > 0 ? 'Цена ' + H.money(p.price) + ' ₸. ' : '') + 'Заказ в WhatsApp.').slice(0, 155), a: (lab + ' — композиция из воздушных шаров, Уральск').slice(0, 100) }; n++;
+    });
+    if (!n) return toast('У всех наборов SEO-описание уже есть.');
+    lock(t, '⏳'); call('adm_seoSave', { items: o }).then(function (r) { unlock(t); toast('✅ Шаблон применён к наборам: ' + n + ' (всего в SEO: ' + r.n + ')'); H.loadShop(); }).catch(function (e) { unlock(t); toast(msg(e)); });
+  }
+  function seoSave(t) {
+    var up = val('seo-up').split(/\n/).map(function (l) { var m = l.split('|'); return { title: (m[0] || '').trim(), price: parseInt(String(m[1] || '').replace(/\D/g, ''), 10) || 0 }; }).filter(function (x) { return x.title; });
+    var rv = val('seo-rv').split(/\n/).map(function (l) { var m = l.split('|'); return { name: (m[0] || '').trim(), district: (m[1] || '').trim(), stars: parseInt(m[2], 10) || 5, text: m.slice(3).join('|').trim() }; }).filter(function (x) { return x.name && x.text; });
+    var cfg = { addr: val('seo-addr'), place: val('seo-place'), floor: val('seo-floor'), hours: val('seo-hours'), rating: val('seo-rating'), rcount: val('seo-rcount'), gis: val('seo-gis').trim(), domain: val('seo-domain').trim(), gsc: val('seo-gsc').trim(), ywm: val('seo-ywm').trim(), upsell: up, reviews: rv };
+    lock(t, '⏳ Сохраняем…'); call('adm_siteSave', { cfg: cfg }).then(function (r) { unlock(t); A.site = Object.assign(A.site || {}, r); toast('✅ Сохранено. Витрина обновится при следующем открытии.'); H.loadShop(); drawSeo(); }).catch(function (e) { unlock(t); toast(msg(e)); });
+  }
+  function drawSeo() {
+    var m = $('.adm-main');
+    if (!A.site) { m.innerHTML = '<h2>🚀 SEO и Продвижение</h2><p class="muted">⏳ Загружаю…</p>'; return call('adm_siteCfg').then(function (r) { A.site = r; if (A.view === 'seo') drawSeo(); }).catch(function (e) { m.innerHTML = '<h2>🚀 SEO и Продвижение</h2><div class="err">' + esc(msg(e)) + '</div>'; }); }
+    var c = A.site, b = seoBase(), n = seoProducts().length;
+    var utm = [['📷 Instagram', 'instagram'], ['🗺️ 2ГИС', '2gis'], ['🟢 WhatsApp', 'whatsapp']].map(function (x) { return '<button class="chip" data-a="seocopy" data-v="' + esc(b + '?from=' + x[1]) + '" data-ok="Ссылка для ' + x[0].slice(3) + ' скопирована" type="button">' + x[0] + '</button>'; }).join('');
+    m.innerHTML = '<h2>🚀 SEO и Продвижение</h2><p class="muted">Здесь меняются адрес, график и контакты — при переезде всё обновится в 1 клик, без правки кода.</p>' +
+      '<div class="box"><h3>📍 Адрес, режим, рейтинг</h3>' + fld('Улица и дом', 'seo-addr', c.addr) + fld('Место (ТЦ, ДК)', 'seo-place', c.place) + fld('Этаж', 'seo-floor', c.floor) + fld('График работы', 'seo-hours', c.hours) +
+      '<div class="adm-two"><div>' + fld('Рейтинг (0–5)', 'seo-rating', c.rating) + '</div><div>' + fld('Число оценок', 'seo-rcount', c.rcount, 'number') + '</div></div>' + fld('Ссылка на 2ГИС (https://…, для кнопки маршрута)', 'seo-gis', c.gis) + fld('Адрес сайта (https://…/shar/) — для sitemap и UTM', 'seo-domain', c.domain, 'text', H.siteBase()) + '</div>' +
+      '<div class="box"><h3>🔎 Коды вебмастеров</h3><p class="muted">Только значение из content (без тегов). Витрина сама вставит мета-теги в head.</p>' + fld('Google Search Console', 'seo-gsc', c.gsc) + fld('Яндекс Вебмастер', 'seo-ywm', c.ywm) + '<button class="chip" data-a="seohead" type="button">📋 Скопировать готовые теги для &lt;head&gt;</button></div>' +
+      '<div class="box"><h3>🛍️ «С этим часто берут» (корзина)</h3><p class="muted">Каждая строка: Название | цена ₸ (цену можно не указывать)</p><textarea id="seo-up" rows="5">' + esc((c.upsell || []).map(function (x) { return x.title + (x.price ? ' | ' + x.price : ''); }).join('\n')) + '</textarea></div>' +
+      '<div class="box"><h3>🏘️ Живые отзывы по районам Уральска</h3><p class="muted">Каждая строка: Имя | Район | Оценка 1–5 | Текст отзыва. Публикуйте только настоящие отзывы клиентов.</p><textarea id="seo-rv" rows="7">' + esc((c.reviews || []).map(function (x) { return [x.name, x.district, x.stars, x.text].join(' | '); }).join('\n')) + '</textarea></div>' +
+      '<button class="btn pri" data-a="seosave" type="button">💾 Сохранить раздел</button>' +
+      '<div class="box"><h3>🔗 Ссылки с метками (учёт источников в «Статистике»)</h3><div class="chips">' + utm + '</div><p class="muted">Пример: ' + esc(b + '?from=instagram') + '</p></div>' +
+      '<div class="box"><h3>🗺️ sitemap.xml и robots.txt</h3><p class="muted">Наборов в карте сайта: ' + (n + 1) + '. Единый пульт при выгрузке сам кладёт эти файлы в корень.</p><div class="chips"><button class="chip" data-a="seomap" type="button">📄 sitemap.xml</button><button class="chip" data-a="seorobots" type="button">🤖 robots.txt</button><button class="chip" data-a="seodl" type="button">⬇️ Скачать оба</button></div></div>' +
+      '<div class="box"><h3>⚡ SEO-паспорт и теги поиска</h3><p class="muted">Для каждой карточки проставляются «Кому» (девочке / мальчику / ребёнку / взрослому / всем), «Повод» (день рождения / выписка / юбилей / свадьба), теги, поисковое описание и Alt — по названию, описанию, составу и разделу. По этим меткам работают поиск и Илона, а мальчику не покажут «девочке», взрослому — детское и выписку. Вручную исправленные паспорта не затираются.</p><div class="chips adm-vstack"><button class="btn pri" data-a="seoauto" type="button">⚡ Автозаполнить SEO и теги поиска для всех карточек</button><button class="chip" data-a="seoautof" type="button">♻️ Пересчитать всё, включая ручные</button></div><div id="seo-auto-res" class="muted"></div></div>' +
+      '<div class="box"><h3>✨ Авто-SEO карточек</h3><p class="muted">Илона пишет поисковое описание и Alt к фото для каждого набора («✨ Помощь ИИ» в карточке → «🔎 SEO-описание и Alt от Илоны»). Уже заполнено: ' + (c.seo_n || 0) + '.</p><button class="btn" data-a="seotpl" type="button">🧩 Заполнить шаблоном без ИИ (где пусто)</button></div>';
+  }
   function drawTexts() {
     var m = $('.adm-main'); m.innerHTML = '<h2>📝 Тексты витрины и памятки</h2><p class="muted">Меняется сразу на сайте, публиковать не нужно.</p><div id="tx-box"><p class="muted">Загружаем…</p></div>';
     call('adm_texts').then(function (r) {
@@ -820,24 +933,39 @@
   function aiNorm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim(); }
   function catPath(id) { var by = {}, a = [], c, k = 0; cats().forEach(function (x) { by[x.id] = x; }); c = by[id]; while (c && k++ < 8) { a.unshift((c.emoji ? c.emoji + ' ' : '') + c.title); c = c.parent ? by[c.parent] : null; } return a.join(' › '); }
   function catOk(id) { return cats().some(function (c) { return c.id === id && !c.booking; }); }
+  var TEXTURES = ['Пастель', 'Макарунс', 'Хром', 'Кристалл', 'Ретро', 'Металлик'];
+  function notesBlock(v) {   // v2.2.12: поле правок и быстрые чипсы фактур
+    return '<label>✍️ Правки и обязательные детали для ИИ</label><textarea id="ai-notes" maxlength="500" rows="3" placeholder="Например: добавь хромовое золото, упомяни фотозону, пастель + макарунс">' + esc(v || '') + '</textarea><div class="chips">' + TEXTURES.map(function (x) { return '<button class="chip" data-a="nchip" data-v="' + x + '" type="button">+ ' + x + '</button>'; }).join('') + '</div>';
+  }
   function aiBusy(txt) { modal('<h2>⏳ ' + esc(txt) + '</h2><p class="muted">Обычно 10–30 секунд. Не закрывайте окно.</p>'); }
   function aiFail(e) { modal('<h2>⚠️ ИИ не справился</h2><div class="adm-err" style="display:block">' + esc(msg(e)) + '</div><p class="muted">Ничего не записано.</p><button class="btn" data-a="mclose">Закрыть</button>'); }
   function aiStart() {
     if (!A.stSel.length) return toast('Отметьте 1, 2, 3 или больше кадров одной композиции.');
     A.ai = { kind: 'set', ids: A.stSel.slice(), mode: 'stock', price: '', nid: rnd() };
     modal('<h2>✨ Заполнить с помощью ИИ</h2><p class="muted">Ракурсов: ' + A.stSel.length + '. ИИ разберёт фото и предложит описание, состав, метки и раздел. Цену ИИ не видит и не меняет.</p>' +
-      '<label>Цена набора, ₸ <b>(обязательно)</b></label><input id="ai-price" type="number" inputmode="numeric" min="1" placeholder="Например: 25000">' +
+      '<label>Цена набора, ₸ <b>(обязательно)</b></label><input id="ai-price" type="number" inputmode="numeric" min="1" placeholder="Например: 25000">' + notesBlock('') +
       '<label>Режим учёта склада</label><div class="ai-modes"><button class="chip ai-mode on" data-a="aimode" data-m="stock" type="button">📦 Набор в наличии (прибавить шары в Книгу учёта)</button><button class="chip ai-mode" data-a="aimode" data-m="none" type="button">🚫 Только на витрину — не добавлять в Книгу учёта</button><button class="chip ai-mode" data-a="aimode" data-m="order" type="button">📸 Фото с заказа (добавить позиции в Книгу учёта с остатком 0, без прибавления)</button></div>' +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri ai-btn" data-a="airun" type="button">✨ Запустить ИИ</button><button class="btn" data-a="mclose" type="button">Отмена</button>');
   }
   function aiRun() {
     var pr = parseInt($('#ai-price').value, 10);
     if (!(pr > 0)) { $('#ed-err').textContent = 'Укажите цену набора в тенге — это обязательное поле.'; return; }
-    A.ai.price = pr; aiBusy('ИИ разбирает фото…');
-    call('adm_aiStash', { ids: A.ai.ids }).then(function (r) {
+    A.ai.price = pr; A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона разбирает фото…');
+    call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes }).then(function (r) {
       A.ai.res = r; A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); A.ai.cat = catOk(r.category_id) ? r.category_id : '';
       if (A.ai.cat) aiCatStep(); else aiPick('ИИ не смог уверенно определить раздел — выберите его сами.');
     }).catch(aiFail);
+  }
+  function aiRedo() {   // «🔄 Пересобрать всё заново»: описание, состав, метки, раздел — с учётом правок; цена остаётся прежней
+    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона пересобирает набор…');
+    call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes }).then(function (r) {
+      var keep = A.ai.cat; A.ai.res = r; A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); if (!catOk(keep)) keep = catOk(r.category_id) ? r.category_id : ''; A.ai.cat = keep;
+      if (A.ai.cat) aiReport(); else aiPick('Выберите раздел.');
+    }).catch(aiFail);
+  }
+  function aiDescOnly() {   // «✨ Переписать только описание»: состав и цена не меняются
+    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона переписывает описание…');
+    call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes, only: 'desc' }).then(function (r) { A.ai.res.description = r.description || A.ai.res.description; aiReport(); }).catch(aiFail);
   }
   function aiCatStep() {
     modal('<h2>📂 Проверьте раздел</h2><p>ИИ считает, что этот набор относится к разделу:</p><p class="ai-cat">' + esc(catPath(A.ai.cat)) + '</p><p>Верно?</p>' +
@@ -872,7 +1000,7 @@
       var head = set ? '<p class="muted">Набор №' + esc(a.res.set_no) + ' · ' + esc(catPath(a.cat)) + ' · ' + H.money(a.price) + ' ₸ · ' + (a.mode === 'none' ? '🚫 только на витрину: Книга учёта не меняется' : stockMode ? '📦 в наличии: штуки ПРИБАВЯТСЯ' : '📸 фото с заказа: новые позиции с остатком 0') + '</p>' + (a.res.description ? '<p class="ai-desc">' + esc(a.res.description) + '</p>' : '')
         : '<p class="muted"><b>Разобрано наборов: ' + (a.done || 0) + ' из ' + (a.total || 0) + '</b> · в этом пакете: ' + (a.cards || 0) + ' (по 15 за раз). Подтверждённые наборы получат значок «📒 В учёте» и привяжутся к найденным позициям.</p><p class="muted">Карточек в пакете: ' + (a.cards || 0) + (a.truncated ? ' (список очень длинный — разобрана только часть, повторите позже)' : '') + '. Новые позиции получат остаток 0, к карточкам они не привязываются (наборы не скроются сами).</p>';
       modal('<h2>🧾 Отчёт ИИ</h2>' + head + (items.length ? '<p><b>Добавить в Книгу учёта:</b></p><ul class="ai-list">' + list + '</ul><p><b>Вы подтверждаете?</b></p>' : '<p class="muted">Штучных позиций нет — в Книгу учёта ничего не добавится.</p>') +
-        '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="aiok" type="button">✅ Подтвердить</button><button class="btn" data-a="aiedit" type="button">✏️ Исправить</button><button class="btn" data-a="aicancel" type="button">🚫 Отмена</button>');
+        (set ? notesBlock(a.notes) + '<button class="btn" data-a="ai2redo" type="button">🔄 Пересобрать всё заново</button><button class="btn" data-a="ai2desc" type="button">✨ Переписать только описание</button>' : '') + '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="aiok" type="button">✅ Подтвердить</button><button class="btn" data-a="aiedit" type="button">✏️ Исправить</button><button class="btn" data-a="aicancel" type="button">🚫 Отмена</button>');
     }).catch(aiFail);
   }
   function aiEdit() {
@@ -930,7 +1058,7 @@
   function useBadge(id) { var n = ((A.stockUse || {})[id] || []).length; return n ? '<button class="adm-use" data-a="stuse" data-id="' + esc(id) + '" type="button">🎈 ' + (n === 1 ? 'В 1 наборе' : 'В ' + n + ' наборах') + '</button>' : '<button class="adm-use find" data-a="stfind" data-id="' + esc(id) + '" type="button">🔗 Найти в наборах</button>'; }
   function miniCard(p, mode) {   // p: {id,title,price,t,hidden,book}
     return '<div class="mv-c' + (p.hidden ? ' off' : '') + '" data-id="' + esc(p.id) + '"><span class="mv-ph">' + photoBox(p.t, '🎈', 'adm-pic') + (p.book ? '<i class="mv-b">📒 В учёте</i>' : '') + '</span><b>' + esc(p.title) + '</b><span>' + (p.price > 0 ? H.money(p.price) + ' ₸' : 'по запросу') + '</span>' +
-      (mode === 'view' ? '' : '<div class="adm-row"><button class="chip" data-a="aihelp" data-id="' + esc(p.id) + '" type="button">✨ ИИ</button><button class="chip danger" data-a="cgdel" data-id="' + esc(p.id) + '" type="button" aria-label="Удалить">🗑️</button></div>') + '</div>';
+      (mode === 'view' ? '' : '<div class="adm-row"><button class="chip" data-a="aihelp" data-id="' + esc(p.id) + '" type="button">✨ ИИ</button><button class="chip" data-a="set" data-id="' + esc(p.id) + '" type="button">✏️ Изменить</button><button class="chip danger" data-a="cgdel" data-id="' + esc(p.id) + '" type="button" aria-label="Удалить">🗑️</button></div>') + '</div>';
   }
   function useModal(id) {
     var ids = (A.stockUse || {})[id] || [], r = qtyOf(id), sets = ids.map(function (i) { var p = A.shop.products.filter(function (x) { return x.id === i; })[0]; if (!p) return null; var ph = p.photos && p.photos[0]; return { id: p.id, title: p.title, price: p.price, t: ph && ph.t, hidden: p.hidden }; }).filter(Boolean);
@@ -1221,11 +1349,40 @@
 
   /* ---- 🤖 ИИ-помощник ---- */
   function aiLoad() { return call('adm_aiCfg').then(function (r) { A.aic = r; }); }
-  function drawAiSet() {
-    var c = A.aic; if (!c) { $('.adm-main').innerHTML = '<h2>🤖 ИИ-помощник витрины</h2><p class="muted">⏳ Загружаю…</p>'; return aiLoad().then(function () { if (A.view === 'aiset') drawAiSet(); }).catch(function (e) { $('.adm-main').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; }); }
-    $('.adm-main').innerHTML = '<h2>🤖 ИИ-помощник витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт администратору в WhatsApp.</p></div>' +
+  function drawAiSet() { drawAiSet0(); if (A.aic) chipsBox(); }
+  var CH_KIND = [['ask', '🔎 Подбор по запросу'], ['card', '💌 Подпись на открытку'], ['surprise', '🎲 Сюрприз-комбо']];
+  var CH_WHO = [['', 'Кому: любой'], ['g', 'девочке'], ['b', 'мальчику'], ['k', 'ребёнку'], ['a', 'взрослому'], ['x', 'всем']];
+  var CH_OCC = [['', 'Повод: любой'], ['b', 'день рождения'], ['d', 'выписка'], ['j', 'юбилей'], ['w', 'свадьба']];
+  function chSel(f, i, opts, v) { return '<select data-cf="' + f + '" data-ci="' + i + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(v || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  function chRow(c, i) {
+    var cats = [['', 'Раздел: любой']].concat(((A.chips && A.chips.cats) || []).map(function (x) { return [x.id, x.title]; }));
+    return '<div class="adm-chrow" data-ci="' + i + '"><button class="chip' + (c.on ? ' on' : '') + '" data-a="chtog" type="button">' + (c.on ? '🟢 Вкл' : '⚪ Выкл') + '</button><input data-cf="label" data-ci="' + i + '" value="' + esc(c.label) + '" maxlength="30" placeholder="Название кнопки">' + chSel('kind', i, CH_KIND, c.kind) + '<input data-cf="text" data-ci="' + i + '" value="' + esc(c.text || '') + '" maxlength="120" placeholder="Текст запроса (пусто — по названию)">' + chSel('cat', i, cats, c.cat) + chSel('who', i, CH_WHO, c.who) + chSel('occ', i, CH_OCC, c.occ) + '<input data-cf="tag" data-ci="' + i + '" value="' + esc(c.tag || '') + '" maxlength="30" placeholder="Тег (слово)"><input data-cf="budget" data-ci="' + i + '" type="number" inputmode="numeric" min="0" value="' + (c.budget || '') + '" placeholder="Бюджет до ₸"><button class="chip" data-a="chdel" type="button" aria-label="Удалить">🗑️</button></div>';
+  }
+  function chRead() {   // собираем состояние формы редактора обратно в A.chips.list
+    var rows = document.querySelectorAll('#chbox .adm-chrow'), out = [];
+    Array.prototype.forEach.call(rows, function (r) {
+      var i = +r.getAttribute('data-ci'), c = Object.assign({}, (A.chips.list[i] || {})); c.on = /on/.test(r.querySelector('[data-a=chtog]').className);
+      Array.prototype.forEach.call(r.querySelectorAll('[data-cf]'), function (el) { c[el.getAttribute('data-cf')] = el.value; });
+      c.budget = parseInt(c.budget, 10) || 0; out.push(c);
+    });
+    return out;
+  }
+  function chDraw() {
+    var b = $('#chbox'); if (!b) return;
+    b.innerHTML = '<h3>🎛️ Кнопки и чипсы чата Илоны</h3><p class="muted">Верхняя лента быстрых кнопок в чате. Тумблер Вкл/Выкл, название, текст запроса и привязка: раздел каталога, «Кому», «Повод», тег и бюджет. Анти-конфликты (мальчику — не «девочке», взрослому — не детское) работают всегда.</p>' +
+      A.chips.list.map(chRow).join('') + '<div class="adm-row"><button class="chip" data-a="chadd" type="button">➕ Добавить кнопку</button><button class="chip" data-a="chreset" type="button">↩️ Стандартный набор</button><button class="btn pri" data-a="chsave" type="button">💾 Сохранить кнопки</button></div>';
+  }
+  function chipsBox() {
+    var m = $('.adm-main'); if (!m || $('#chbox')) { if ($('#chbox')) chDraw(); return; }
+    var d = document.createElement('div'); d.className = 'box'; d.id = 'chbox'; d.innerHTML = '<p class="muted">⏳ Загружаю кнопки чата…</p>'; m.appendChild(d);
+    if (A.chips) return chDraw();
+    call('adm_aiChips', {}).then(function (r) { A.chips = { list: r.chips, cats: r.cats }; if (A.view === 'aiset') chDraw(); }).catch(function (e) { d.innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; });
+  }
+  function drawAiSet0() {
+    var c = A.aic; if (!c) { $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 Илона — ИИ-декоратор витрины</h2><p class="muted">⏳ Загружаю…</p>'; return aiLoad().then(function () { if (A.view === 'aiset') drawAiSet(); }).catch(function (e) { $('.adm-main').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; }); }
+    $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 Илона — ИИ-декоратор витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт администратору в WhatsApp.</p></div>' +
       '<div class="box"><div class="adm-row"><button class="chip" data-a="ailist" data-id="allow" type="button">✅ Разрешения (' + c.allow.length + ')</button><button class="chip" data-a="ailist" data-id="deny" type="button">🚫 Запреты (' + c.deny.length + ')</button></div></div>' +
-      '<div class="box"><h3>📜 Паспорт правил</h3><p class="muted">Дополнительные указания ИИ (о магазине, акциях, стиле). Жёсткие правила безопасности выше этих указаний.</p><textarea id="ai-pass" rows="8" maxlength="4000">' + esc(c.passport) + '</textarea><small id="ai-pcnt" class="muted">' + String(c.passport || '').length + ' / 4000 символов</small><button class="btn pri" data-a="aipass" type="button">💾 Сохранить паспорт</button></div>' +
+      '<div class="box"><h3>📜 Паспорт правил</h3><p class="muted">Дополнительные указания Илоне — виртуальному ИИ-декоратору (девушка, аэродизайнер из Уральска): о магазине, акциях, стиле. Илона знает фактуры Пастель, Макарунс, Хром, Металлик, Перламутр/Шёлк, Кристалл, Неон, Ретро и называет только «Окончательную цену ₸» из Прайса — себестоимость ей недоступна. Жёсткие правила безопасности выше этих указаний.</p><textarea id="ai-pass" rows="8" maxlength="4000">' + esc(c.passport) + '</textarea><small id="ai-pcnt" class="muted">' + String(c.passport || '').length + ' / 4000 символов</small><button class="btn pri" data-a="aipass" type="button">💾 Сохранить паспорт</button></div>' +
       '<div class="box"><h3>🧪 Тест ИИ</h3><p class="muted">Работает даже при выключенном помощнике — покупатели его не видят.</p><div class="adm-row"><input id="ai-tq" placeholder="Например: хочу арку на день рождения дочки" maxlength="300"><button class="chip" data-a="aitest" type="button">🧪 Проверить</button></div><div id="ai-tr"></div></div>' +
       engHTML() + auditBox() + '<div class="box"><h3>🔐 Ключи (хранятся только в «Свойствах скрипта»)</h3><p class="muted">Введите мастер-пароль шлюза и новый ключ. Ничего не сохраняется в браузере и не показывается после отправки.</p>' + pwField('sx-m', 'Мастер-пароль') + '<input id="sx-g" type="password" autocomplete="off" placeholder="Новый ключ Gemini API (необязательно)"><button class="btn" data-a="aikeys" type="button">🔐 Передать ключ шлюзу</button><div id="sx-r"></div></div>';
   }
@@ -1236,7 +1393,7 @@
 
   function x2Click(a, t, id, e) {
     var D = A.crm && A.crm.d;
-    if (/^(aihelp|aihmode|aihrun|aihok|aiblk|aiblkok|byok|byoksave|byokdel|auditload|backupnow)$/.test(a)) return x3Click(a, t, id);
+    if (/^(top5open|chtog|chadd|chdel|chreset|chsave|seoauto|seoautof|passopen|passsave|aihelp|aihmode|aihrun|aihok|aiblk|aiblkok|byok|byoksave|byokdel|auditload|backupnow|nchip|ai2redo|ai2desc|aiseo|seosave|seocopy|seomap|seorobots|seodl|seotpl|seohead)$/.test(a)) return x3Click(a, t, id);
     switch (a) {
       case 'crm': case 'ready': case 'aiset': case 'stash': setDrawer(false); A.view = a; return draw();
       case 'lvref': return lvAll();
@@ -1281,21 +1438,23 @@
   }
 
   /* ================= v2.2.2 ================= */
-  var AIH = [['desc', '📝 Сгенерировать описание'], ['compound', '🧩 Состав по фото'], ['filt', '🏷️ Метки для фильтра'], ['opts', '➕ Добавки к набору'], ['full', '✨ Полное улучшение (всё сразу)']];
-  var AIHM = [['none', '🚫 Только на витрину'], ['stock', '📦 В наличии'], ['order', '📸 Фото с заказа']];
+  var AIH = [['rebuild', '🔄 Пересобрать всё заново'], ['desc', '✨ Переписать только описание'], ['compound', '🧩 Состав по фото'], ['filt', '🏷️ Метки для фильтра'], ['opts', '➕ Добавки к набору'], ['full', '✨ Полное улучшение (всё сразу)']];
+  var AIHM = [['none', 'Только на витрину'], ['stock', 'В наличии'], ['order', 'Фото с заказа']];
+  function aihModeGet() { var b = document.querySelector('.aih-mode.on'); return (b && b.getAttribute('data-m')) || A.aihMode || 'none'; }
   function aiHelpWin(id) {
     var p = A.shop.products.filter(function (x) { return x.id === id; })[0]; if (!p) return;
-    A.aihMode = (p.parts && p.parts.length) ? 'stock' : 'none';
-    modal('<h2>✨ Помощь ИИ</h2><label>Режим учёта склада</label><div class="ai-modes">' + AIHM.map(function (m) { return '<button class="chip aih-mode' + (m[0] === A.aihMode ? ' on' : '') + '" data-a="aihmode" data-m="' + m[0] + '" type="button">' + m[1] + '</button>'; }).join('') + '</div>' + '<p class="muted">«' + esc(p.title) + '». ИИ только предлагает — до вашего подтверждения ничего не меняется. Результат попадёт в ЧЕРНОВИК, на сайт — после «🚀 Опубликовать».</p>' + AIH.map(function (t) { return '<button class="btn' + (t[0] === 'full' ? ' pri' : '') + '" data-a="aihrun" data-id="' + esc(id) + '" data-t="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '<div id="aih-err" class="adm-err"></div><button class="btn" data-a="mclose" type="button">Закрыть</button>');
+    A.aihMode = 'none';
+    modal('<h2>✨ Помощь ИИ</h2><label>Режим учёта склада</label><div class="ai-modes">' + AIHM.map(function (m) { return '<button class="chip aih-mode' + (m[0] === A.aihMode ? ' on' : '') + '" data-a="aihmode" data-m="' + m[0] + '" type="button">' + (m[0] === A.aihMode ? '🔘 ' : '⚪ ') + m[1] + '</button>'; }).join('') + '</div>' + '<p class="muted">«' + esc(p.title) + '». Илона только предлагает — до вашего подтверждения ничего не меняется. Результат попадёт в ЧЕРНОВИК, на сайт — после «🚀 Опубликовать».</p>' + notesBlock('') + AIH.map(function (t) { return '<button class="btn' + (t[0] === 'full' ? ' pri' : '') + '" data-a="aihrun" data-id="' + esc(id) + '" data-t="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '<button class="btn" data-a="aiseo" data-id="' + esc(id) + '" type="button">🔎 SEO-описание и Alt от Илоны</button><button class="btn" data-a="passopen" data-id="' + esc(id) + '" type="button">🪪 SEO-паспорт: Кому / Повод</button><div id="aih-err" class="adm-err"></div><button class="btn" data-a="mclose" type="button">Закрыть</button>');
   }
   function aiFiltTxt(o, names) { return Object.keys(o || {}).map(function (k) { return (names[k] || k) + ': ' + o[k].join(', '); }).join('\n') || '—'; }
   function aiHelpCmp(id, r) {
     var fn = {}; (r.filters || []).forEach(function (f) { fn[f.id] = f.title; }); var on = {}; (r.options || []).forEach(function (o) { on[o.id] = o.title; });
     var optTxt = function (s) { return String(s || '').split(',').filter(Boolean).map(function (x) { return on[x] || x; }).join(', ') || '—'; }, rows = [];
-    var row = function (k, lbl, was, now) { rows.push('<div class="box"><label class="chk"><input type="checkbox" class="aih-ck" data-k="' + k + '" checked> <b>' + lbl + '</b></label><div class="muted">Было:</div><div class="pre">' + esc(was || '—') + '</div><div class="muted">Стало:</div><div class="pre aih-new">' + esc(now) + '</div></div>'); };
+    var row = function (k, lbl, was, now, off) { rows.push('<div class="box"><label class="chk"><input type="checkbox" class="aih-ck" data-k="' + k + '"' + (off ? '' : ' checked') + '> <b>' + lbl + '</b></label><div class="muted">Было:</div><div class="pre">' + esc(was || '—') + '</div><div class="muted">Стало:</div><div class="pre aih-new">' + esc(now) + '</div></div>'); };
     if (r.after.description !== undefined) row('description', 'Описание', r.before.description, r.after.description);
     if (r.after.compound !== undefined) row('compound', 'Состав', r.before.compound, r.after.compound);
     if (r.after.filt !== undefined) row('filt', 'Метки фильтра', aiFiltTxt(r.before.filt, fn), aiFiltTxt(r.after.filt, fn));
+    if (r.after.price !== undefined) row('price', 'Цена, ₸ (по окончательным ценам Прайса)', H.money(r.before.price) + ' ₸', H.money(r.after.price) + ' ₸ — ' + (r.priceNote || ''), true);
     if (r.after.opts !== undefined) row('opts', 'Добавки', optTxt(r.before.opts), optTxt(r.after.opts));
     if (!rows.length) { modal('<h2>✨ Помощь ИИ</h2><p>ИИ не предложил изменений.</p><button class="btn" data-a="mclose" type="button">Закрыть</button>'); return; }
     A.aih = { id: id, r: r };
@@ -1305,7 +1464,7 @@
     var h = A.aih, p = A.shop.products.filter(function (x) { return x.id === h.id; })[0]; if (!p) return; var on = {}; document.querySelectorAll('.aih-ck').forEach(function (c) { if (c.checked) on[c.getAttribute('data-k')] = 1; });
     if (!Object.keys(on).length) return closeModal();
     var filt = JSON.parse(JSON.stringify(p.filt || {})); if (on.filt) Object.keys(h.r.after.filt || {}).forEach(function (k) { filt[k] = h.r.after.filt[k]; });
-    var pl = { id: p.id, category: p.category, base: p.base, discount: p.discount, description: on.description ? h.r.after.description : p.description, compound: on.compound ? h.r.after.compound : (p.compound || ''), colors: p.colors, parts: p.parts, photos: p.photos, hit: p.hit, hidden: p.hidden, filt: filt };
+    var pl = { id: p.id, category: p.category, base: on.price ? h.r.after.price : p.base, discount: p.discount, description: on.description ? h.r.after.description : p.description, compound: on.compound ? h.r.after.compound : (p.compound || ''), colors: p.colors, parts: p.parts, photos: p.photos, hit: p.hit, hidden: p.hidden, filt: filt };
     if (on.opts) pl.opts = h.r.after.opts || '';
     lock(t, '⏳ Сохраняем…');
     call('adm_prodSave', pl).then(function () { closeModal(); return refresh(); }).then(function () { toast('✅ Применено в ЧЕРНОВИК — нажмите «🚀 Опубликовать», чтобы увидели покупатели', 5000); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
@@ -1361,9 +1520,30 @@
   function auditBox() { return '<div class="box"><h3>📜 Журнал действий и копии</h3><div class="adm-row"><button class="chip" data-a="auditload" type="button">📜 Показать журнал</button><button class="chip" data-a="backupnow" type="button">💾 Сделать копию сейчас</button></div><p class="muted">Раз в неделю (воскресенье, ночью) таблица копируется на Google Диск владельца; хранятся 8 последних копий.</p><div id="aud-box"></div></div>'; }
   function x3Click(a, t, id) {
     switch (a) {
+      case 'top5open': if (id && A.shop && A.shop.products.some(function (x) { return x.id === id; })) return setEditor(id, false); toast('Набор не найден (возможно, удалён)'); return;
+      case 'chtog': t.className = 'chip' + (/on/.test(t.className) ? '' : ' on'); t.textContent = /on/.test(t.className) ? '🟢 Вкл' : '⚪ Выкл'; return;
+      case 'chadd': A.chips.list = chRead(); A.chips.list.push({ id: '', label: 'Новая кнопка', on: true, kind: 'ask', text: '', cat: '', who: '', occ: '', tag: '', budget: 0 }); return chDraw();
+      case 'chdel': var ci = +t.closest('.adm-chrow').getAttribute('data-ci'); A.chips.list = chRead(); A.chips.list.splice(ci, 1); return chDraw();
+      case 'chreset': return call('adm_aiChips', { save: true, chips: [] }).then(function () { A.chips = null; $('#chbox').remove(); chipsBox(); toast('↩️ Возвращён стандартный набор кнопок'); }).catch(function (e) { toast(msg(e)); });
+      case 'chsave': A.chips.list = chRead(); lock(t, '⏳'); return call('adm_aiChips', { save: true, chips: A.chips.list }).then(function (r) { unlock(t); A.chips = { list: r.chips, cats: r.cats }; chDraw(); toast('✅ Кнопки чата сохранены — витрина подхватит при следующем обновлении'); H.loadShop(); }).catch(function (e) { unlock(t); toast(msg(e)); });
+      case 'seoauto': case 'seoautof': lock(t, '⏳ Размечаю все наборы…'); return call('adm_seoAuto', { force: a === 'seoautof' }).then(function (r) { unlock(t); var el = $('#seo-auto-res'), w = r.who || {}, o = r.occ || {}; if (el) el.innerHTML = '✅ Размечено наборов: <b>' + r.n + '</b> (ручных пропущено: ' + r.skipped + '; новых SEO-описаний: ' + r.seo_new + ').<br>Кому: девочке ' + (w.g || 0) + ' · мальчику ' + (w.b || 0) + ' · ребёнку ' + (w.k || 0) + ' · взрослому ' + (w.a || 0) + ' · всем ' + (w.x || 0) + '.<br>Повод: день рождения ' + (o.b || 0) + ' · выписка ' + (o.d || 0) + ' · юбилей ' + (o.j || 0) + ' · свадьба ' + (o.w || 0) + ' · без повода ' + (o.none || 0) + '.'; toast('✅ SEO-паспорт заполнен: ' + r.n); H.loadShop(); }).catch(function (e) { unlock(t); toast(msg(e)); });
+      case 'passopen': lock(t, '⏳'); return call('adm_seoPass', { id: id }).then(function (r) { unlock(t); var sel = function (i, o, v) { return '<select id="' + i + '">' + o.map(function (x) { return '<option value="' + x[0] + '"' + (v === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; };
+        modal('<h2>🪪 SEO-паспорт набора</h2><p class="muted">' + (r.auto ? 'Сейчас определён автоматически. ' : r.m ? 'Исправлен вручную. ' : '') + 'После сохранения автозаполнение эту карточку не затрёт.</p><label>Кому</label>' + sel('ps-w', CH_WHO.slice(1), r.w) + '<label>Повод</label>' + sel('ps-o', [['', 'без повода']].concat(CH_OCC.slice(1)), r.o) + '<label>Теги поиска (через запятую)</label><input id="ps-t" value="' + esc(r.t || '') + '" maxlength="60"><div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="passsave" data-id="' + esc(id) + '" type="button">💾 Сохранить</button>'); }).catch(function (e) { unlock(t); toast(msg(e)); });
+      case 'passsave': return call('adm_seoPass', { id: id, save: true, w: val('ps-w'), o: val('ps-o'), tags: val('ps-t') }).then(function () { closeModal(); toast('✅ SEO-паспорт сохранён'); H.loadShop(); }).catch(function (e) { var el = $('#ed-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
+      case 'nchip': var nt = $('#ai-notes'); if (nt) { var w = t.getAttribute('data-v'); if (nt.value.toLowerCase().indexOf(w.toLowerCase()) < 0) nt.value = (nt.value ? nt.value.replace(/[\s,]+$/, '') + ', ' : '') + w.toLowerCase(); } return;
+      case 'ai2redo': return aiRedo();
+      case 'ai2desc': return aiDescOnly();
+      case 'aiseo': lock(t, '⏳ Илона пишет SEO…'); return call('adm_aiSeo', { id: id }).then(function (r) { var o = {}; o[id] = r; return call('adm_seoSave', { items: o }).then(function () { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.style.color = 'inherit'; el.textContent = '✅ Сохранено. Описание: ' + r.d + ' | Alt: ' + r.a; } }); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
+      case 'seosave': return seoSave(t);
+      case 'seocopy': return seoCopy(t.getAttribute('data-v') || '', t.getAttribute('data-ok') || 'Скопировано');
+      case 'seomap': return seoCopy(seoSitemap(), 'sitemap.xml скопирован');
+      case 'seorobots': return seoCopy(seoRobots(), 'robots.txt скопирован');
+      case 'seodl': return seoDownload();
+      case 'seotpl': return seoTemplate(t);
+      case 'seohead': return seoCopy(seoHeadSnippet(), 'Код для <head> скопирован');
       case 'aihelp': return aiHelpWin(id || (A.ed && A.ed.id));
-      case 'aihrun': lock(t, '⏳ ИИ смотрит фото…'); return call('adm_aiHelp', { id: id, task: t.getAttribute('data-t'), mode: A.aihMode || 'none' }).then(function (r) { closeModal(); aiHelpCmp(id, r); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
-      case 'aihmode': A.aihMode = t.getAttribute('data-m'); document.querySelectorAll('.aih-mode').forEach(function (b) { b.classList.toggle('on', b === t); }); return;
+      case 'aihrun': lock(t, '⏳ ИИ смотрит фото…'); return call('adm_aiHelp', { id: id, task: t.getAttribute('data-t'), mode: aihModeGet(), notes: val('ai-notes').trim().slice(0, 500) }).then(function (r) { closeModal(); aiHelpCmp(id, r); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
+      case 'aihmode': A.aihMode = t.getAttribute('data-m'); document.querySelectorAll('.aih-mode').forEach(function (b) { var on = b === t; b.classList.toggle('on', on); var l = ''; AIHM.forEach(function (m) { if (m[0] === b.getAttribute('data-m')) l = m[1]; }); b.textContent = (on ? '🔘 ' : '⚪ ') + l; }); return;
       case 'aiblk': return aiBlkRun(t, t.getAttribute('data-k'));
       case 'aiblkok': return aiBlkApply(t);
       case 'aihok': return aiHelpApply(t);

@@ -1,6 +1,6 @@
 {
-  "версия": "v2.2.11",
-  "пакет": "millionsharov_uralsk_v2.2.11",
+  "версия": "v2.2.14",
+  "пакет": "millionsharov_uralsk_v2.2.14",
   "адресШлюза": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
   "адресСайта": "",
   "ссылкаЗаписи": "https://gints-zko.github.io/zko/",
@@ -11,8 +11,18 @@
   "контур": "family",
   "contour": "family",
   "family": true,
+  "сайт": {
+    "город": "г. Уральск",
+    "адрес": "ул. Сарайшык, 27/1",
+    "место": "ДК Зенит",
+    "этаж": "1 этаж",
+    "график": "09:00-22:00",
+    "рейтинг": 4.9,
+    "оценок": 26,
+    "ссылка2гис": ""
+  },
   "GAS_URL": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
   "gasUrl": "https://script.google.com/macros/s/AKfycbwl-Etm9hpNTggnqFOu_oA77BxDmiB6Tl-cZa78tuHEbrekIHkA5YfHHZYYZp6WrePn/exec",
-  "REPO_NAME": "zko-onlayn-zapis/shar",
+  "REPO_NAME": "gints-zko/shar",
   "SITE_PROD": "https://gints-zko.github.io/shar/"
 }

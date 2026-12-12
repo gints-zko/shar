@@ -1,9 +1,10 @@
-/* Миллион шаров • Уральск — витрина-конструктор v2.2.2.
+/* Миллион шаров • Уральск — витрина-конструктор v2.2.12.
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.2.11';
-  var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '' };
+  var VER = 'v2.2.14';
+  var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '', site: {} };
+  var SITE_DEF = { addr: 'ул. Сарайшык, 27/1', place: 'ДК Зенит', floor: '1 этаж', hours: '09:00-22:00', rating: 4.9, rcount: 26, gis: '', gsc: '', ywm: '', domain: '', reviews: [], upsell: [{ title: 'Грузик для шара', price: 0 }, { title: 'Пакет для шаров', price: 0 }, { title: 'Обработка Hi-Float', price: 0 }, { title: 'Открытка', price: 0 }] };
   var PROJECTS = [
     { icon: '📖', title: 'Картотека ЗКО', text: 'Главный справочник области', url: 'https://zko-spravochnik.github.io/cartoteka/' },
     { icon: '✂️', title: 'ЗКО Онлайн-записи', text: 'Запись к мастерам и специалистам', url: 'https://gints-zko.github.io/zko/' },
@@ -47,7 +48,7 @@
     game_off: 'Игра сейчас выключена.', game_over: 'На сегодня попытки закончились — приходите завтра!', bad_cell: 'Эта карточка уже открыта.', bad_dev: 'Не удалось определить устройство. Обновите страницу.',
     prize_bad: 'Купон приза недействителен или уже использован — он убран из корзины.', duplicate_wait: 'Запрос уже обрабатывается — подождите несколько секунд.',
     no_photo_channel: 'Канал для фото не настроен: владельцу нужно указать «Канал фото» в админке (Единый пульт «ГИНЦ ЗКО»).', bad_channel: 'Номер канала указан неверно (нужен вид -100…).', game_noprize: 'Включите хотя бы один приз.',
-    ai_off: 'ИИ-помощник сейчас выключен.', protected: 'Этот пункт защищён и не удаляется.', in_use: 'Пункт используется — сначала перенесите связанные записи.', bad_cat: 'Выберите категорию из списка.', dup_phone: 'Клиент с таким телефоном уже есть.', bad_sum: 'Проверьте сумму.', use_cancel: 'Для отмены нажмите «Отмена» и выберите исход.', no_cost: 'Укажите затраты.', already: 'Уже выполнено.', forbidden: 'Доступ запрещён.', locked: 'Слишком много попыток. Подождите.', bad_list: 'Неизвестный список.', too_many: 'Слишком много запросов. Подождите.', dup_name: 'Такое название уже есть.', bad_status: 'Неизвестный статус.', bad_date: 'Проверьте дату.', bad_price: 'Проверьте цену.',
+    ai_off: 'Илона сейчас отдыхает — загляните позже или напишите нам в WhatsApp.', protected: 'Этот пункт защищён и не удаляется.', in_use: 'Пункт используется — сначала перенесите связанные записи.', bad_cat: 'Выберите категорию из списка.', dup_phone: 'Клиент с таким телефоном уже есть.', bad_sum: 'Проверьте сумму.', use_cancel: 'Для отмены нажмите «Отмена» и выберите исход.', no_cost: 'Укажите затраты.', already: 'Уже выполнено.', forbidden: 'Доступ запрещён.', locked: 'Слишком много попыток. Подождите.', bad_list: 'Неизвестный список.', too_many: 'Слишком много запросов. Подождите.', dup_name: 'Такое название уже есть.', bad_status: 'Неизвестный статус.', bad_date: 'Проверьте дату.', bad_price: 'Проверьте цену.',
     no_gemini_key: 'ИИ не подключён: ключ Gemini хранится в Свойствах скрипта шлюза. Автору нужно передать его через защищённую форму в админке.', gemini_fail: 'Сервис ИИ сейчас не ответил. Подождите минуту и повторите.', ai_bad: 'ИИ вернул непонятный ответ. Повторите попытку.',
     bad_price: 'Укажите цену набора в тенге (число больше нуля).', bad_mode: 'Выберите режим учёта склада.', nothing: 'Выбранные фото уже использованы или удалены — обновите «Склад фото».', no_items: 'Список позиций пуст.', busy: 'Слишком много обращений — подождите минуту.', bad_gemini: 'Ключ Gemini выглядит неверно.'
   });
@@ -99,6 +100,65 @@
     els.forEach(function (el) { IO.observe(el); });
   }
   /* ---------- данные ---------- */
+  /* ---------- v2.2.12: данные сайта (адрес, график, рейтинг, 2ГИС) — из админки, иначе из config.json, иначе значения по умолчанию ---------- */
+  function site() {
+    var o = {}, k, a = SITE_DEF, b = CFG.site || {}, c = (S.shop && S.shop.settings && S.shop.settings.site) || {};
+    for (k in a) o[k] = a[k];
+    [b, c].forEach(function (x) { for (k in x) if (x[k] !== undefined && x[k] !== null && x[k] !== '') o[k] = x[k]; });
+    if (c.upsell) o.upsell = c.upsell; if (c.reviews) o.reviews = c.reviews;
+    return o;
+  }
+  var TR = { 'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya', 'қ': 'k', 'ғ': 'g', 'ә': 'a', 'ө': 'o', 'ү': 'u', 'ұ': 'u', 'һ': 'h', 'і': 'i', 'ң': 'n' };
+  function slugify(t) { return String(t || '').toLowerCase().split('').map(function (ch) { return TR[ch] !== undefined ? TR[ch] : ch; }).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
+  var SLUGS = null, SLUGN = -1;
+  function slugMap() {
+    var l = (S.shop && S.shop.products) || []; if (SLUGS && SLUGN === l.length) return SLUGS;
+    var m = {}, used = {}; l.forEach(function (p) { var b = slugify(p.title) || 'item', k = b; if (used[k]) k = b + '-' + slugify(p.id); used[k] = 1; m[p.id] = k; });
+    SLUGN = l.length; return (SLUGS = m);
+  }
+  function itemSlug(p) { return slugMap()[p.id] || slugify(p.title) || 'item'; }
+  function findBySlug(k) { var l = (S.shop && S.shop.products) || [], m = slugMap(); return l.filter(function (p) { return m[p.id] === k; })[0] || null; }
+  function seoItem(p) { var m = (S.shop && S.shop.settings && S.shop.settings.seo_items) || {}; return m[p.id] || {}; }
+  function seoDesc(p) {
+    var it = seoItem(p); if (it.d) return it.d;
+    var c = compLines(p).slice(0, 3).join(', ').replace(/[.\s]+$/, ''), t = setLabel(p) + ' — воздушные шары в Уральске' + (c ? ': ' + c : '') + '. ' + (p.price > 0 ? 'Цена ' + money(p.price) + ' ₸. ' : '') + 'Заказ в WhatsApp.';
+    return t.slice(0, 160);
+  }
+  function seoAlt(p) { return seoItem(p).a || (setLabel(p) + ' — композиция из воздушных шаров, Уральск'); }
+  var SEO0 = null;
+  function setMeta(sel, create, val) {
+    var el = document.head.querySelector(sel); if (!el) { el = document.createElement(create[0]); for (var k in create[1]) el.setAttribute(k, create[1][k]); document.head.appendChild(el); }
+    el.setAttribute(create[2] || 'content', val);
+  }
+  function setLd(id, obj) { var el = document.getElementById(id); if (!obj) { if (el) el.remove(); return; } if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = id; document.head.appendChild(el); } el.textContent = JSON.stringify(obj); }
+  function seoBase() {
+    if (!SEO0) SEO0 = { title: document.title, desc: (document.head.querySelector('meta[name=description]') || {}).content || '' };
+    var st = site(), nm = setting('shop_name') || 'Миллион шаров', city = setting('city') || 'г. Уральск';
+    if (st.gsc) setMeta('meta[name="google-site-verification"]', ['meta', { name: 'google-site-verification' }], st.gsc);
+    if (st.ywm) setMeta('meta[name="yandex-verification"]', ['meta', { name: 'yandex-verification' }], st.ywm);
+    var biz = { '@context': 'https://schema.org', '@type': 'LocalBusiness', name: nm, url: siteBase(), telephone: '+' + waNum(), address: { '@type': 'PostalAddress', streetAddress: st.addr + (st.place ? ', ' + st.place : '') + (st.floor ? ', ' + st.floor : ''), addressLocality: 'Уральск', addressCountry: 'KZ' }, openingHours: st.hours };
+    if (+st.rcount > 0 && +st.rating > 0) biz.aggregateRating = { '@type': 'AggregateRating', ratingValue: +st.rating, reviewCount: +st.rcount };
+    var sm = []; if (st.gis) sm.push(st.gis); if (setting('instagram')) sm.push(setting('instagram')); if (sm.length) biz.sameAs = sm;
+    setLd('ld-biz', biz);
+  }
+  function applySeo(p) {
+    seoBase(); var st = site(), nm = setting('shop_name') || 'Миллион шаров', url = setUrl(p), d = seoDesc(p), ti = setLabel(p) + (p.title && p.title !== setLabel(p) ? ' — ' + p.title : '') + ' • ' + nm + ', Уральск', img = photoUrl(p);
+    document.title = ti; setMeta('meta[name=description]', ['meta', { name: 'description' }], d);
+    setMeta('meta[property="og:title"]', ['meta', { property: 'og:title' }], ti); setMeta('meta[property="og:description"]', ['meta', { property: 'og:description' }], d);
+    setMeta('meta[property="og:url"]', ['meta', { property: 'og:url' }], url); setMeta('meta[property="og:type"]', ['meta', { property: 'og:type' }], 'product');
+    if (img) setMeta('meta[property="og:image"]', ['meta', { property: 'og:image' }], img);
+    setMeta('link[rel=canonical]', ['link', { rel: 'canonical' }, 'href'], url);
+    var ld = { '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: d, sku: String(p.id), brand: { '@type': 'Brand', name: nm } };
+    if (img) ld.image = [img];
+    if (p.price > 0) ld.offers = { '@type': 'Offer', priceCurrency: 'KZT', price: String(Math.round(p.price)), availability: 'https://schema.org/InStock', url: url };
+    if (+st.rcount > 0 && +st.rating > 0) ld.aggregateRating = { '@type': 'AggregateRating', ratingValue: +st.rating, reviewCount: +st.rcount };
+    setLd('ld-prod', ld);
+  }
+  function resetSeo() {
+    if (SEO0) { document.title = SEO0.title; setMeta('meta[name=description]', ['meta', { name: 'description' }], SEO0.desc); }
+    ['og:title', 'og:description', 'og:url', 'og:type', 'og:image'].forEach(function (k) { var e = document.head.querySelector('meta[property="' + k + '"]'); if (e) e.remove(); });
+    var cn = document.head.querySelector('link[rel=canonical]'); if (cn) cn.remove(); setLd('ld-prod', null);
+  }
   function setting(k) { return (S.shop && S.shop.settings && S.shop.settings[k]) || ''; }
   function waNum() { return normPhone(setting('whatsapp')) || CFG.wa; }
   function bookUrl() { return setting('booking_url') || CFG.booking || ''; }
@@ -106,7 +166,7 @@
   function catOf(p) { return ((S.shop && S.shop.categories) || []).filter(function (c) { return c.id === p.category; })[0]; }
   function cartCount() { var n = 0, k; for (k in S.cart) n += S.cart[k]; for (k in S.singles) n += S.singles[k]; return n; }
   function save() { ls('favs', S.favs); ls('cart', S.cart); ls('addons', S.addons); ls('singles', S.singles); }
-  function saveDraft() { var f = S.form; ls('draft', { name: f.name, phone: f.phone, address: f.address, kind: f.kind, wish: f.wish, rname: f.rname, rphone: f.rphone, gift: f.gift }); }
+  function saveDraft() { var f = S.form; ls('draft', { hdate: f.hdate, name: f.name, phone: f.phone, address: f.address, kind: f.kind, wish: f.wish, rname: f.rname, rphone: f.rphone, gift: f.gift }); }
   function loadShop() {
     return api('shop').then(function (r) { S.shop = r; S.err = ''; ls('shop', r); }, function (e) {
       if (S.shop) { S.err = 'Показана сохранённая версия витрины: ' + errText(e); } else { S.shop = null; S.err = errText(e); }
@@ -187,10 +247,11 @@
   }
   function fClose() { var el = $('#fpanel'); if (el) { el.classList.remove('open'); setTimeout(function () { if (el.parentNode) el.remove(); }, 220); } document.body.classList.remove('fplock'); }
   function searchList() {
-    var q = S.q.trim().toLowerCase(), d = q.replace(/[\s₸тг.]/g, ''), num = /^\d{3,7}$/.test(d) ? +d : 0;
+    var q = S.q.trim().toLowerCase(), d = q.replace(/[\s₸тг.]/g, ''), num = /^\d{3,7}$/.test(d) ? +d : 0, itn = (aiIntent(q).w || aiIntent(q).o) ? aiIntent(q) : null;
     var res = filt(((S.shop && S.shop.products) || []).filter(function (p) {
       var c = catOf(p), pa = c && c.parent ? catById(c.parent) : null;
-      var hay = (p.title + ' ' + p.description + ' ' + (p.compound || '') + ' ' + (c ? c.title : '') + ' ' + (pa ? pa.title : '') + ' ' + p.colors.join(' ')).toLowerCase();
+      var ps = passOf(p), hay = (p.title + ' ' + p.description + ' ' + (p.compound || '') + ' ' + (c ? c.title : '') + ' ' + (pa ? pa.title : '') + ' ' + p.colors.join(' ') + ' ' + passWords(ps) + ' ' + (seoItem(p).d || '') + ' ' + (seoItem(p).a || '')).toLowerCase();
+      if (itn && !aiAllowed(itn.w, itn.o, ps)) return false;   // строгие анти-конфликты и в обычном поиске
       if (hay.indexOf(q) >= 0) return true;
       return num > 0 && p.price > 0 && (p.price <= num * 1.15 || String(p.price).indexOf(d) >= 0);
     }));
@@ -269,15 +330,20 @@
   function saleOf(p) { return p.old_price > p.price && p.price > 0 ? Math.round((1 - p.price / p.old_price) * 100) : 0; }
   function cardBig(p, full) {
     var c = catOf(p), ph = p.photos[0], fav = S.favs.indexOf(p.id) >= 0, bu = bookUrl(), sale = saleOf(p);
-    return '<div class="card' + (S.hl === p.id ? ' hl' : '') + '" data-card="' + esc(p.id) + '"><div class="ph" data-act="zoom" data-id="' + esc(p.id) + '"' + (ph ? ' data-fid="' + esc(ph.t) + '"' : '') + '>' + (ph ? '' : '🎈') +
+    return '<div class="card' + (S.hl === p.id ? ' hl' : '') + '" data-card="' + esc(p.id) + '"><div class="ph" data-act="zoom" data-id="' + esc(p.id) + '" role="img" aria-label="' + esc(seoAlt(p)) + '"' + (ph ? ' data-fid="' + esc(ph.t) + '"' : '') + '>' + (ph ? '' : '🎈') +
       (p.hit ? '<span class="hit">🔥 Хит продаж</span>' : '') + (sale ? '<span class="sale">-' + sale + '%</span>' : '') + (p.photos.length > 1 ? '<span class="cnt">📷 ' + p.photos.length + '</span>' : '') + '</div>' +
       '<div class="cb"><h3>' + esc(p.title) + '</h3>' + priceBlock(p) +
       (p.colors.length ? '<div class="dots">' + p.colors.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
-      (full ? '<div class="zrow"><button class="btn blue" data-act="zoom" data-id="' + esc(p.id) + '" type="button">🔍 Увеличить</button></div><div class="sost"><h3>📋 Состав</h3>' + (descHTML(p) || '<p class="pre">Состав уточняйте в WhatsApp.</p>') + '</div>' : (hasDesc(p) ? '<details data-seen="' + esc(p.id) + '"><summary>Описание / состав</summary>' + descHTML(p) + '</details>' : '')) +
+      (full ? '<div class="zrow"><button class="btn blue" data-act="zoom" data-id="' + esc(p.id) + '" type="button">🔍 Увеличить</button><button class="btn blue" data-act="shareset" data-id="' + esc(p.id) + '" type="button">🔗 Поделиться товаром</button></div><div class="sost"><h3>📋 Состав</h3>' + (descHTML(p) || '<p class="pre">Состав уточняйте в WhatsApp.</p>') + '</div>' : (hasDesc(p) ? '<details data-seen="' + esc(p.id) + '"><summary>Описание / состав</summary>' + descHTML(p) + '</details>' : '')) +
       '<details data-seen="' + esc(p.id) + '"><summary>➕ Добавки к заказу</summary><div class="adbox" data-adbox="' + esc(p.id) + '">' + adHTML(p.id) + '</div></details>' +
-      '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">🟢 ЗАКАЗАТЬ В WHATSAPP</a>' +
+      '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">💬 Заказать / Спросить в WhatsApp в 1 клик</a>' +
       '<div class="row">' + (full ? '' : '<button class="btn" data-act="detail" data-id="' + esc(p.id) + '" type="button">Подробнее</button>') + cbHTML(p.id, '') + '<button class="btn fav ico' + (fav ? ' on' : '') + '" data-act="fav" data-id="' + esc(p.id) + '" aria-label="В избранное" type="button">' + (fav ? '❤️' : '🤍') + '</button><button class="shr" data-act="shareset" data-id="' + esc(p.id) + '" type="button" aria-label="Поделиться"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button></div>' +
-      (c && c.booking && bu ? '<a class="btn bk" href="' + esc(bu) + '" target="_blank" rel="noopener">📅 Забронировать дату в Онлайн-записях</a>' : '') + '</div></div>';
+      (c && c.booking && bu ? '<a class="btn bk" href="' + esc(bu) + '" target="_blank" rel="noopener">📅 Забронировать дату в Онлайн-записях</a>' : '') + (full ? similarHTML(p) : '') + '</div></div>';
+  }
+  function similarHTML(p) {
+    var l = ((S.shop && S.shop.products) || []).filter(function (x) { return x.id !== p.id && x.category === p.category; }).slice(0, 6);
+    if (!l.length) return '';
+    return '<h3 class="simh">✨ Похожие наборы</h3><div class="topr">' + l.map(function (x) { var ph = x.photos[0]; return '<button class="topc" data-act="detail" data-id="' + esc(x.id) + '" type="button"><span class="tph"' + (ph ? ' data-fid="' + esc(ph.t) + '"' : '') + '>' + (ph ? '' : '🎈') + '</span><b>' + esc(setLabel(x)) + '</b><i>' + esc(price(x)) + '</i></button>'; }).join('') + '</div>';
   }
   function gridHTML(list) {
     if (!list.length) return '<div class="empty">🎈 Ничего не найдено.<br>Измените поиск или фильтр — или напишите нам в WhatsApp, подберём под ваш праздник!</div>';
@@ -373,6 +439,16 @@
   function cbRefresh(id) {
     Array.prototype.forEach.call(document.querySelectorAll('.cbs'), function (w) { if (w.getAttribute('data-cb') === String(id)) w.innerHTML = cbInner(id, w.getAttribute('data-cls') || ''); });
   }
+  function upsellBox() {
+    var l = (site().upsell || []).filter(function (x) { return x && x.title; }); if (!l.length) return '';
+    return '<div class="box"><h3>🛍️ С этим часто берут</h3><div class="chips">' + l.map(function (x, i) { var on = !!S.upsell[i]; return '<button class="chip' + (on ? ' on' : '') + '" data-act="upsell" data-id="' + i + '" type="button">' + (on ? '✅ ' : '＋ ') + esc(x.title) + (x.price > 0 ? ' · ' + money(x.price) + ' ₸' : '') + '</button>'; }).join('') + '</div><small class="muted">Выбранное добавится в заявку — администратор подтвердит и посчитает точную сумму.</small></div>';
+  }
+  function extraWish() {
+    var l = (site().upsell || []), a = Object.keys(S.upsell || {}).map(function (i) { return l[i] ? l[i].title : ''; }).filter(Boolean), t = '';
+    if (a.length) t += 'С этим берут: ' + a.join(', ') + '. ';
+    if (S.form.hdate) t += 'Дата праздника: ' + S.form.hdate + ' (напомнить за 3 дня со скидкой). ';
+    return t;
+  }
   function cartLines(all) { return Object.keys(S.cart).map(function (id) { return { p: prod(id), q: S.cart[id] }; }).filter(function (x) { return x.p && (all || !(S.off && S.off[x.p.id])); }); }
   function cartOff() { if (!S.off) S.off = ls('cartoff') || {}; return S.off; }
   function singleLines() { return ((S.shop && S.shop.singles) || []).map(function (x) { return { s: x, q: S.singles[x.id] || 0 }; }); }
@@ -405,19 +481,19 @@
     }
     var tot = cartTotal();
     var dsc = cartDisc();
-    h += prizeBox() + '<div class="box"><h3>🎟 Промокод</h3>' + (S.promo ? '<div class="ok">Промокод <b>' + esc(S.promo.code) + '</b> применён: −' + (S.promo.mode === 'pct' ? S.promo.value + '%' : money(S.promo.value) + ' ₸') + ' <button class="btn" data-act="promox" style="padding:4px 10px">✕ Убрать</button></div>' : '<div class="row"><div><input id="f_promo" placeholder="Например, ВЕСНА10" value="' + esc(S.promoText || '') + '" autocapitalize="characters" autocomplete="off"></div><div style="flex:0 0 auto"><button class="btn" data-act="promo">Применить</button></div></div><div id="perr"></div>') + '</div>';
+    h += upsellBox() + prizeBox() + '<div class="box"><h3>🎟 Промокод</h3>' + (S.promo ? '<div class="ok">Промокод <b>' + esc(S.promo.code) + '</b> применён: −' + (S.promo.mode === 'pct' ? S.promo.value + '%' : money(S.promo.value) + ' ₸') + ' <button class="btn" data-act="promox" style="padding:4px 10px">✕ Убрать</button></div>' : '<div class="row"><div><input id="f_promo" placeholder="Например, ВЕСНА10" value="' + esc(S.promoText || '') + '" autocapitalize="characters" autocomplete="off"></div><div style="flex:0 0 auto"><button class="btn" data-act="promo">Применить</button></div></div><div id="perr"></div>') + '</div>';
     h += '<div class="box"><p style="font-size:18px;margin:0">' + (dsc ? '<small>Сумма: ' + money(tot) + ' ₸ · скидка −' + money(dsc) + ' ₸</small><br>' : '') + '<b>Итого: ' + (tot > 0 ? money(tot - dsc) + ' ₸' : 'по запросу') + '</b></p></div>';
     h += '<div class="box"><h3>Как получить заказ</h3><div class="seg"><button data-act="kind" data-id="delivery" class="' + (f.kind === 'delivery' ? 'on' : '') + '">🚚 Доставка</button><button data-act="kind" data-id="pickup" class="' + (f.kind === 'pickup' ? 'on' : '') + '">🏪 Самовывоз</button></div>';
     h += '<label>Ваше имя</label><input id="f_name" value="' + esc(f.name || '') + '" autocomplete="name"><label>Телефон</label><input id="f_phone" type="tel" placeholder="+7 777 123 45 67" value="' + esc(f.phone || '') + '" autocomplete="tel">';
     if (f.kind === 'delivery') h += '<label>Адрес доставки</label><input id="f_address" value="' + esc(f.address || '') + '"><div class="row"><div><label>Дата</label><input id="f_date" type="date" value="' + esc(f.date || '') + '"></div><div><label>Время</label><input id="f_time" type="time" value="' + esc(f.time || '') + '"></div></div>';
     h += '<label class="chk" style="margin-top:12px"><input type="checkbox" data-act="gift"' + (g.on ? ' checked' : '') + '> 🎁 Это подарок (доставка другому человеку)</label>';
     if (g.on) h += '<label>Имя получателя</label><input id="g_name" value="' + esc(g.name || '') + '"><label>Телефон получателя</label><input id="g_phone" type="tel" value="' + esc(g.phone || '') + '"><label class="chk"><input type="checkbox" id="g_photo"' + (g.photo ? ' checked' : '') + '> 📸 Прислать мне фотоотчёт вручения в WhatsApp</label>';
-    h += '<label>Пожелание</label><textarea id="f_wish" placeholder="Цвета, надпись, повод…">' + esc(f.wish || '') + '</textarea>';
+    h += '<label>Дата праздника (напомним за 3 дня со скидкой)</label><input id="f_hdate" type="date" value="' + esc(f.hdate || '') + '"><label>Пожелание</label><textarea id="f_wish" placeholder="Цвета, надпись, повод…">' + esc(f.wish || '') + '</textarea>';
     h += consBox('order') + '<div id="cerr"></div><button class="btn pri big" style="width:100%;margin-top:12px" data-act="sendsite">✅ Оформить заказ</button></div>';
     return h;
   }
   /* ----- вкладка «Ещё» ----- */
-  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы']];
+  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['contacts', '📍', 'Контакты и как добраться', 'адрес · график · маршрут 2ГИС'], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы']];
   function backBtn() { return '<button class="btn back" data-act="more">← Назад в «Ещё»</button>'; }
   function viewMore() {
     var bu = bookUrl();
@@ -442,7 +518,7 @@
     if (navigator.share) navigator.share(data).catch(function (e) { if (e && e.name !== 'AbortError') copy(); }); else copy();
   }
   function shareSet(p) {
-    if (!p) return; var url = siteBase() + '#nabor-' + encodeURIComponent(setKey(p)), pr = p.price > 0 ? money(p.price) + ' ₸' : 'цена по запросу';
+    if (!p) return; var url = setUrl(p), pr = p.price > 0 ? money(p.price) + ' ₸' : 'цена по запросу';
     var tx = setLabel(p) + (p.title && p.title !== setLabel(p) ? ' — ' + p.title : '') + ' • ' + pr;
     shareAny({ title: setLabel(p), text: tx, url: url }, tx + '\n' + url, '✅ Ссылка скопирована!');
   }
@@ -490,6 +566,7 @@
       case 'install': return viewInstall();
       case 'stats': return backBtn() + viewStats();
       case 'game': return backBtn() + viewGame();
+      case 'contacts': return backBtn() + viewContacts();
       case 'reviews': return backBtn() + viewReviews();
     }
     return viewMore();
@@ -507,6 +584,9 @@
     '📲 Улучшенные фото: на iPhone больше нет обрезанных картинок в плитках.',
     '⬆️ Кнопка «Наверх» в длинных списках.'];
   var NEWS_LOG = window.SHAR_NEWS = [
+    { v: 'v2.2.14', d: '12.12.2026', items: ['🔘 Админка: рабочие радиокнопки режима склада в «Помощи ИИ».', '🪪 Починен SEO-паспорт «Кому / Повод».', '✏️ Кнопка «Изменить» в каталоге.'] },
+    { v: 'v2.2.13', d: '11.12.2026', items: ['👩🏻‍🎨 Илона стала живее: женский род, озорной тон, простые слова (термины — если гость заговорил первым).', '💌 «Подпись на открытку», 🎲 «Удиви меня!» и рабочее «🔁 Ещё варианты?»; кнопки чата настраиваются в Админке.', '🪪 SEO-паспорт карточки (Кому / Повод) и строгие анти-конфликты: мальчику — не «девочке», взрослому — не детское.'] },
+    { v: 'v2.2.12', d: '10.12.2026', items: ['👩🏻‍🎨 Илона — виртуальный ИИ-декоратор шаров: знает все фактуры и палитры.', '🔗 ЧПУ-ссылки ?item=… и SEO карточек (Open Graph, Schema.org).', '💬 WhatsApp в 1 клик, похожие наборы, «С этим часто берут», контакты и отзывы по районам.'] },
     { v: 'v2.2.11', d: '08.12.2026', items: ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.'] },
     { v: 'v2.2.10', d: '08.12.2026', items: ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).'] },
     { v: 'v2.2.9', d: '07.12.2026', items: ['🧠 ИИ работает на одной модели — Google Gemini Flash (Latest); при сбое Google шлюз возвращает понятную причину.'] },
@@ -536,8 +616,19 @@
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
     Promise.all(jobs).then(go, go);
   }
+  function gisUrl() { var st = site(); return st.gis || ('https://2gis.kz/uralsk/search/' + encodeURIComponent((st.addr || '') + ' ' + (st.place || ''))); }
+  function liveReviewsHTML() {
+    var l = (site().reviews || []).filter(function (x) { return x && x.text; }); if (!l.length) return '';
+    var g = {}; l.forEach(function (x) { var d = x.district || 'Уральск'; (g[d] = g[d] || []).push(x); });
+    return '<h2>🏘️ Живые отзывы клиентов по районам Уральска</h2>' + Object.keys(g).map(function (d) { return '<div class="box"><h3>📍 ' + esc(d) + '</h3>' + g[d].map(function (x) { return '<div class="rv"><b>' + esc(x.name) + '</b> · <span style="color:var(--gold)">' + '★'.repeat(Math.max(1, Math.min(5, +x.stars || 5))) + '</span><div class="pre">' + esc(x.text) + '</div></div>'; }).join('') + '</div>'; }).join('');
+  }
+  function viewContacts() {
+    var st = site(), nm = setting('shop_name') || 'Миллион шаров', addr = (setting('city') || 'г. Уральск') + ', ' + st.addr + (st.place ? ', ' + st.place : '') + (st.floor ? ', ' + st.floor : '');
+    return '<h2>📍 Контакты и как добраться</h2><div class="box"><b>' + esc(nm) + '</b><p class="pre">' + esc(addr) + '</p><p>🕘 График: ' + esc(st.hours) + '</p>' + (+st.rcount > 0 ? '<p>⭐ ' + esc(st.rating) + ' · ' + esc(st.rcount) + ' оценок</p>' : '') +
+      '<a class="btn pri" href="' + esc(gisUrl()) + '" target="_blank" rel="noopener">🗺️ Маршрут в 2ГИС</a><a class="btn wa" href="' + esc(waLink('Здравствуйте! Хочу уточнить по заказу.')) + '" target="_blank" rel="noopener">💬 Написать в WhatsApp</a>' + (setting('instagram') ? '<a class="btn" href="' + esc(setting('instagram')) + '" target="_blank" rel="noopener">📷 Instagram</a>' : '') + '</div>' + liveReviewsHTML();
+  }
   function viewReviews() {
-    var r = S.rev, h = '<h2>💬 Отзывы покупателей</h2>';
+    var r = S.rev, h = '<h2>💬 Отзывы покупателей</h2>' + liveReviewsHTML();
     if (S.revErr) h += '<div class="err">' + esc(S.revErr) + '</div>';
     if (r) {
       h += '<div class="box"><b style="font-size:20px">' + (r.count ? '⭐ ' + r.avg + ' · ' + r.count + ' отзыв(ов)' : 'Пока нет отзывов — будьте первым!') + '</b>';
@@ -588,7 +679,8 @@
     try { if (AIW) aiClose(); } catch (e) {}
     document.querySelectorAll('.aiw,.det,.pvw,.wam,.aicl,.lb,.modal,.toastm,.sheetbg').forEach(function (n) { n.remove(); });
     document.body.classList.remove('noscr', 'fplock', 'aikb'); S.ret = null;
-    try { if (/^#nabor-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { if (/^#nabor-/.test(location.hash) || /[?&]item=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) {}
+    resetSeo();
   }
   function tab(t) {
     S.tab = t; S.sub = t === 'more' ? S.sub : ''; if (t !== 'cart') S.done = null; render(); window.scrollTo(0, 0);
@@ -637,11 +729,12 @@
     if (!p) return; closeDetail(); seen(p.id);
     var el = document.createElement('div'); el.className = 'det';
     el.innerHTML = '<div class="dbox"><button class="x" data-act="dclose" aria-label="Закрыть">✕</button><button class="btn dback" data-act="dclose" type="button">' + (S.tab === 'fav' ? '← Назад в Избранное' : S.tab === 'cart' ? '← Назад в Корзину' : (S.q && S.q.trim()) ? '← Назад к результатам' : '← Назад в каталог') + '</button>' + cardBig(p, true) + '</div>';
-    document.body.appendChild(el); hydrate();
+    document.body.appendChild(el); hydrate(); try { applySeo(p); history.replaceState(null, '', '?item=' + encodeURIComponent(itemSlug(p))); } catch (e) {}
   }
   function closeDetail() {
     var d = $('.det'); if (d) d.remove();
-    try { if (/^#nabor-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { if (/^#nabor-/.test(location.hash) || /[?&]item=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) {}
+    resetSeo();
   }
   document.addEventListener('click', function (e) { if (e.target && e.target.classList && e.target.classList.contains('det')) closeDetail(); });
   /* ссылка на набор: #nabor-<номер или id>; номер берётся из названия «Набор №N» */
@@ -654,14 +747,14 @@
     return l.filter(function (p) { return p.id === k; })[0] || (/^\d+$/.test(k) ? l.filter(function (p) { return p.title === 'Набор №' + k; })[0] : null);
   }
   function siteBase() { return (window.location.origin + window.location.pathname).replace(/[^\/]*$/, '').replace(/\/?$/, '/'); }   // без вшитого логина и без index.html
-  function setUrl(p) { return siteBase() + '#nabor-' + encodeURIComponent(setKey(p)); }
+  function setUrl(p) { return siteBase() + '?item=' + encodeURIComponent(itemSlug(p)); }
   function photoUrl(p) { var ph = p.photos[0]; return ph && CFG.gateway ? CFG.gateway + (CFG.gateway.indexOf('?') >= 0 ? '&' : '?') + 'a=foto&id=' + encodeURIComponent(ph.f || ph.t) : ''; }
   function tryDeep(fin) {
     if (!S.deep || !S.shop) return;
-    var p = findByKey(S.deep); if (p) { S.deep = ''; openDetail(p); } else if (fin) S.deep = '';
+    var p = findBySlug(S.deep) || findByKey(S.deep); if (p) { S.deep = ''; openDetail(p); } else if (fin) S.deep = '';
   }
   function waText(p) {
-    var t = 'Здравствуйте! Хочу заказать:\n' + p.title + ' — ' + price(p), L = adList(p.id), c = compLines(p), z = prizeOn();
+    var t = 'Здравствуйте! Хочу заказать / уточнить:\n' + p.title + ' — окончательная цена ' + price(p), L = adList(p.id), c = compLines(p), z = prizeOn();
     if (p.description) t += '\nОписание: ' + String(p.description).replace(/\s*\n+\s*/g, ' ');
     if (c.length) t += '\nСостав: ' + c.join(', ');
     if (L.length) t += '\nДобавки: ' + L.join('; ');
@@ -824,7 +917,7 @@
   /* ---------- форма корзины ---------- */
   function readForm() {
     var g = function (id) { var e = $('#' + id); return e ? e.value : undefined; }, f = S.form;
-    ['name', 'phone', 'address', 'date', 'time', 'wish'].forEach(function (k) { var v = g('f_' + k); if (v !== undefined) f[k] = v; });
+    ['name', 'phone', 'address', 'date', 'time', 'wish', 'hdate'].forEach(function (k) { var v = g('f_' + k); if (v !== undefined) f[k] = v; });
     var pt = g('f_promo'); if (pt !== undefined) S.promoText = pt;
     f.gift = f.gift || {}; var gn = g('g_name'), gp = g('g_phone'); if (gn !== undefined) f.gift.name = gn; if (gp !== undefined) f.gift.phone = gp; if ($('#g_photo')) f.gift.photo = $('#g_photo').checked;
     ['name', 'phone', 'text'].forEach(function (k) { var v = g('r_' + k); if (v !== undefined) f['r' + k] = v; });
@@ -846,6 +939,7 @@
     t += '\nИтого: ' + (tot > 0 ? money(tot - dsc) + ' ₸' : 'по запросу') + '\n' + (f.kind === 'delivery' ? '🚚 Доставка: ' + (f.address || '') + (f.date ? '\n📅 ' + f.date + (f.time ? ' ' + f.time : '') : '') : '🏪 Самовывоз');
     t += '\n👤 ' + (f.name || '') + ', 📞 ' + (f.phone || '');
     if (g.on) t += '\n🎁 Подарок для: ' + (g.name || '') + ', ' + (g.phone || '') + (g.photo ? '\n📸 Прошу прислать фотоотчёт вручения' : '');
+    if (extraWish()) t += '\n🛍️ ' + extraWish();
     if (f.wish) t += '\n💬 ' + f.wish;
     return t;
   }
@@ -897,7 +991,7 @@
   }
   function sendSite(btn) {
     var f = S.form, g = f.gift || {}; btn.disabled = true; btn.textContent = 'Отправляем…'; var waMsg = cartMsg();
-    api('order', { name: f.name, phone: f.phone, kind: f.kind, address: f.address || '', date: f.date || '', time: f.time || '', wish: f.wish || '', items: itemsPayload(), singles: singlesPayload(), promo: S.promo ? S.promo.code : '', prize: prizeOn() ? prizeOn().code : '', consent: !!CONS.order, gift: { on: !!g.on, name: g.name || '', phone: g.phone || '', photo: !!g.photo } }).then(function (r) {
+    api('order', { name: f.name, phone: f.phone, kind: f.kind, address: f.address || '', date: f.date || '', time: f.time || '', wish: (extraWish() + (f.wish || '')).slice(0, 300), items: itemsPayload(), singles: singlesPayload(), promo: S.promo ? S.promo.code : '', prize: prizeOn() ? prizeOn().code : '', consent: !!CONS.order, gift: { on: !!g.on, name: g.name || '', phone: g.phone || '', photo: !!g.photo } }).then(function (r) {
       CONS.order = false; S.done = { id: r.id, total: r.total, wa: waLink('Заявка ' + r.id + '\n' + waMsg) }; S.prize = null; ls('prize', null); S.promo = null; S.promoText = ''; S.cart = {}; S.singles = {}; S.addons = {}; S.form = { kind: f.kind, name: f.name, phone: f.phone, address: f.address, gift: {} }; save(); saveDraft(); render(); openWa(S.done.wa);
     }, function (e) {
       if (e && e.code === 'prize_bad') { S.prize = null; ls('prize', null); }
@@ -1048,7 +1142,7 @@
       case 'prizex': S.prize = null; ls('prize', null); return render();
       case 'privacy': e.preventDefault(); return showPolicy();
       case 'admin': e.preventDefault(); return;   // v2.2.4: вход только по удержанию 2 сек
-      case 'aichip': case 'aiopen': case 'aiclose': case 'aimode': case 'aiq': case 'aifind': case 'aiadd': case 'aigo': case 'aiview': case 'aisendmsg': case 'aisend': case 'aireset': case 'airesume': e.preventDefault(); return aiAct(act, t, id);
+      case 'aimorev': case 'aichip': case 'aiopen': case 'aiclose': case 'aimode': case 'aiq': case 'aifind': case 'aiadd': case 'aigo': case 'aiview': case 'aisendmsg': case 'aisend': case 'aireset': case 'airesume': e.preventDefault(); return aiAct(act, t, id);
       case 'ppclose': var pb = t.closest('.pp-lb'); if (pb) pb.remove(); return;
       case 'ppdel': var df = $('#ppdelf'); if (df) { df.hidden = !df.hidden; if (!df.hidden) { var pi = $('#pp_phone'); if (pi) pi.focus(); } } return;
       case 'ppdelsend': return sendDelReq(t);
@@ -1085,6 +1179,9 @@
         if (S.tab === 'fav') return render();
         document.querySelectorAll('[data-act=fav][data-id="' + id + '"]').forEach(function (b) { var on = S.favs.indexOf(id) >= 0; b.classList.toggle('on', on); b.textContent = (b.classList.contains('rb') || b.classList.contains('ico')) ? (on ? '❤️' : '🤍') : (on ? '❤️ В избранном' : '🤍 В избранное'); }); return;
       case 'shareset': return shareSet(prod(id));
+      case 'ilx': var ih = $('.ilh'); if (ih) ih.remove(); return;
+      case 'ilask': var ih2 = $('.ilh'); if (ih2) ih2.remove(); IH.chosen = true; return aiOpen();
+      case 'upsell': var uk = id; if (S.upsell[uk]) delete S.upsell[uk]; else S.upsell[uk] = 1; ls('upsell', S.upsell); return render();
       case 'zoom': seen(id); return zoom(prod(id), +t.getAttribute('data-i') || 0);
       case 'gzoom': var gi = (S.gal || []).filter(function (x) { return x.id === id; })[0]; return gi && zoom({ photos: [gi.photo], title: gi.caption });
       case 'cktog': cartOff(); if (S.off[id]) delete S.off[id]; else S.off[id] = 1; ls('cartoff', S.off); return render();
@@ -1113,6 +1210,7 @@
   function applyConfig(c) {
     if (!c) return;
     CFG.gateway = c['адресШлюза'] || CFG.gateway; CFG.booking = c['ссылкаЗаписи'] || CFG.booking; CFG.wa = normPhone(c['ватсапАдмина']) || CFG.wa; CFG.apk = c['apkUrl'] || CFG.apk;
+    if (c['сайт'] && typeof c['сайт'] === 'object') { var cs = c['сайт']; CFG.site = { addr: cs['адрес'], place: cs['место'], floor: cs['этаж'], hours: cs['график'], rating: cs['рейтинг'], rcount: cs['оценок'], gis: cs['ссылка2гис'] }; }
   }
   function showUpd(w) {
     S.waiting = w; if ($('.upd')) return;
@@ -1149,28 +1247,69 @@
   /* ---------- v2.2.1: «🎈 Подобрать шары (ИИ-помощник)»: быстрый подборщик без ключа + живой диалог через шлюз (Gemini) ---------- */
   var AIW = null;
   var AI_OCC = { 'День рождения': ['рожден', 'днюх', 'именин'], 'Свадьба': ['свад', 'невест', 'жених'], 'Выписка': ['выписк', 'роддом', 'новорожд', 'малыш'], 'Гендер-пати': ['гендер', 'пати', 'мальчик или девочка'], '8 Марта': ['8 март', 'женск', 'мам'], 'Юбилей': ['юбил'], 'Выпускной': ['выпуск', 'школ', 'садик', 'сад'] };
-  var AI_WHO = { 'Девочке': ['девоч', 'принцесс', 'дочк', 'розов'], 'Мальчику': ['мальчик', 'сын', 'синий', 'голуб', 'машин'], 'Женщине': ['женщин', 'жен', 'мам', 'любим', 'бабуш'], 'Мужчине': ['мужчин', 'муж', 'пап', 'папа', 'дедушк'], 'Малышу': ['малыш', 'годик', '1 год', 'ребён', 'ребен'], 'Паре': ['пар', 'любов', 'сердц', 'свидани', 'свад'] };
+  var AI_WHO = { 'Девочке': ['девоч', 'принцесс', 'дочк'], 'Мальчику': ['мальчик', 'сын', 'машин'], 'Женщине': ['женщин', 'жен', 'мам', 'любим', 'бабуш'], 'Мужчине': ['мужчин', 'муж', 'пап', 'папа', 'дедушк'], 'Малышу': ['малыш', 'годик', '1 год', 'ребён', 'ребен'], 'Паре': ['пар', 'любов', 'сердц', 'свидани', 'свад'] };
+  /* ---------- v2.2.13: SEO-паспорт карточки (Кому: g девочке / b мальчику / k ребёнку / a взрослому / x всем; Повод: b день рождения / d выписка / j юбилей / w свадьба) + жёсткая матрица анти-конфликтов ---------- */
+  var REQ_W = { g: ['девоч', 'дочк', 'дочер', 'внучк', 'племянниц', 'принцесс'], b: ['мальчик', 'сын', 'внук', 'племянник'], a: ['мужчин', 'муж', 'жен', 'мам', 'пап', 'бабушк', 'дедушк', 'юбил', 'девушк', 'парн', 'любим', 'коллег', 'взросл', 'начальник', 'подруг', 'свад', 'невест', 'жених'], k: ['малыш', 'ребен', 'выписк', 'роддом', 'новорожд', 'годик', 'садик', 'детск'] };
+  var REQ_O = [['j', ['юбил']], ['w', ['свад', 'невест', 'жених', 'помолвк']], ['d', ['выписк', 'роддом', 'новорожд']], ['b', ['рожден', 'днюх', 'день рожд']]];
+  function aiIntent(text) {   // что просит гость: кому и повод — по первому упоминанию (то же правило и в шлюзе)
+    var low = String(text || '').toLowerCase().replace(/ё/g, 'е'), best = -1, w = '', ob = -1, o = '';
+    ['g', 'b', 'a', 'k'].forEach(function (k) { REQ_W[k].forEach(function (x) { var i = low.indexOf(x); if (i >= 0 && (best < 0 || i < best)) { best = i; w = k; } }); });
+    REQ_O.forEach(function (c) { c[1].forEach(function (x) { var i = low.indexOf(x); if (i >= 0 && (ob < 0 || i < ob)) { ob = i; o = c[0]; } }); });
+    return { w: w, o: o };
+  }
+  function aiAllowed(w, o, ps) {
+    var ok = { g: 'gkx', b: 'bkx', a: 'ax', k: 'kgbx' }, pw = (ps && ps.w) || 'x', po = (ps && ps.o) || '';
+    if (w && ok[w] && ok[w].indexOf(pw) < 0) return false;
+    if (w === 'a' && po === 'd') return false;
+    if ((w === 'g' || w === 'b' || w === 'k') && (po === 'j' || po === 'w')) return false;
+    if (o === 'j' || o === 'w') { if (pw === 'g' || pw === 'b' || pw === 'k' || po === 'd') return false; }
+    if (o === 'd') { if (pw === 'a' || po === 'j' || po === 'w') return false; }
+    return true;
+  }
+  function passGuess(p) {   // запасной вариант, пока паспорт не заполнен кнопкой «⚡ Автозаполнить»: те же слова, что в шлюзе
+    var kw = (S.shop && S.shop.settings && S.shop.settings.seo_kw) || {}, hay = aiHay(p), sc = { g: 0, b: 0, a: 0, k: 0 };
+    ['g', 'b', 'a', 'k'].forEach(function (k) { (kw[k] || []).forEach(function (w) { var weak = w.charAt(0) === '~', st = weak ? w.slice(1) : w; if (hay.indexOf(st) >= 0) sc[k] += weak ? 0.5 : 1; }); });
+    var kid = sc.g + sc.b + sc.k, w = sc.a > 0 && sc.a > kid ? 'a' : kid > 0 ? (sc.g > sc.b ? 'g' : sc.b > sc.g ? 'b' : 'k') : 'x';
+    var o = /юбил/.test(hay) ? 'j' : /свад|невест|жених|помолвк|девичник/.test(hay) ? 'w' : /выписк|роддом|новорожд/.test(hay) ? 'd' : /рожден|днюх|годик/.test(hay) ? 'b' : '';
+    if ((o === 'j' || o === 'w') && w !== 'a') w = 'a'; if (o === 'd' && (w === 'a' || w === 'x')) w = 'k';
+    return { w: w, o: o, t: '' };
+  }
+  function passOf(p) {
+    var m = (S.shop && S.shop.settings && S.shop.settings.seo_pass) || {}, v = m[p.id];
+    if (v) { var q = String(v).split('|'); return { w: /^[gbkax]$/.test(q[0]) ? q[0] : 'x', o: /^[bdjw]$/.test(q[1]) ? q[1] : '', t: q[2] || '' }; }
+    return passGuess(p);
+  }
+  function passWords(ps) { return ({ g: 'девочке девочка', b: 'мальчику мальчик', k: 'ребёнку малышу', a: 'взрослому', x: '' }[ps.w] || '') + ' ' + ({ b: 'день рождения', d: 'выписка', j: 'юбилей', w: 'свадьба' }[ps.o] || '') + ' ' + (ps.t || '').replace(/,/g, ' '); }
+  function catIn(p, id) { return descIds(id).indexOf(p.category) >= 0; }
   function aiOn() { return !!(S.shop && S.shop.settings && S.shop.settings.ai); }
   function aiSaved() { var v = ls('aichat'); if (v && v.msgs && v.msgs.length && Date.now() - v.t < 60 * 864e5) return v; if (v) ls('aichat', null); return null; }
-  function aiBtnHTML() { return aiOn() ? '<button class="aibtn" data-act="aiopen" type="button">' + (aiSaved() ? '▶ Продолжить подбор (сохранён на телефоне)' : '🎈 Подобрать шары (ИИ-помощник)') + '</button>' : ''; }
+  function aiBtnHTML() { return aiOn() ? '<button class="aibtn ilona" data-act="aiopen" type="button">' + (aiSaved() ? '▶ Продолжить разговор с Илоной' : '👩🏻‍🎨 Илона • ИИ-декоратор шаров') + '</button>' : ''; }
   function aiHay(p) {
     var c = catOf(p), f = []; try { for (var k in (p.filt || {})) f = f.concat(p.filt[k]); } catch (e) {}
     return [p.title, p.description, p.compound, c ? c.title : '', (p.colors || []).join(' '), f.join(' ')].join(' ').toLowerCase().replace(/ё/g, 'е');
   }
-  function aiQuick(q) {   // режим 1: фильтрует реальный каталог по поводу, кому, цвету, бюджету; в витрине уже только то, что в наличии
-    var list = ((S.shop && S.shop.products) || []).filter(function (p) { return !q.budget || (p.price > 0 && p.price <= q.budget); });
-    var occK = q.occ ? (AI_OCC[q.occ] || [q.occ.toLowerCase().slice(0, 5)]) : [], whoK = q.who ? AI_WHO[q.who] || [] : [];
+  function aiParse(text) {   // разбор запроса: кому/повод (для анти-конфликтов), бюджет, ключевые слова
+    var q = { occ: '', who: '', wc: '', oc: '', color: '', budget: '', text: '', cat: '', tag: '' }, low = String(text || '').toLowerCase().replace(/ё/g, 'е'), words = [];
+    var m = /до\s*(\d[\d\s]*)\s*(тыс|т\b|к\b)?/.exec(low) || /(\d[\d\s]*)\s*(₸|тг|тенге|тыс)/.exec(low);
+    if (m) { var n = parseInt(m[1].replace(/\s/g, ''), 10) || 0; if (m[2] && /тыс|т|к/.test(m[2]) && n < 1000) n *= 1000; if (n >= 500) q.budget = n; }
+    var it = aiIntent(low); q.wc = it.w; q.oc = it.o;
+    AI_TOPICS.forEach(function (t) { if (low.indexOf(t[0]) >= 0 && t[1]) words.push(t[1]); });
+    q.text = words.join(' '); if (!q.budget && !q.wc && !q.oc && !q.text) q.text = text;
+    return q;
+  }
+  function aiQuick(q, n) {   // подбор из каталога: СТРОГАЯ матрица анти-конфликтов по SEO-паспорту, затем баллы
+    var list = ((S.shop && S.shop.products) || []).filter(function (p) { return (!q.budget || (p.price > 0 && p.price <= q.budget)) && (!q.cat || catIn(p, q.cat)) && aiAllowed(q.wc, q.oc, passOf(p)); });
     var free = String(q.text || '').toLowerCase().replace(/ё/g, 'е').split(/[^а-яa-z0-9]+/).filter(function (w) { return w.length >= 4; }).map(function (w) { return w.slice(0, 5); });
-    var col = String(q.color || '').toLowerCase();
+    var col = String(q.color || '').toLowerCase(), tg = String(q.tag || '').toLowerCase().replace(/ё/g, 'е');
+    var any = !!(q.wc || q.oc || free.length || col || tg);
     var sc = list.map(function (p) {
-      var h = aiHay(p), s = 0, hit = function (a) { return a.some(function (w) { return h.indexOf(w) >= 0; }); };
-      if (occK.length && hit(occK)) s += 3; if (whoK.length && hit(whoK)) s += 2; if (col && h.indexOf(col) >= 0) s += 3;
+      var h = aiHay(p) + ' ' + passWords(passOf(p)), ps = passOf(p), s = 0;
+      if (q.oc && ps.o === q.oc) s += 4; if (q.wc && ps.w === q.wc) s += 3; if (col && h.indexOf(col) >= 0) s += 3; if (tg && h.indexOf(tg) >= 0) s += 3;
       free.forEach(function (w) { if (h.indexOf(w) >= 0) s += 2; }); if (p.hit) s += 0.5;
       return { p: p, s: s };
     });
-    var any = !!(occK.length || whoK.length || col || free.length);
     sc = sc.filter(function (x) { return !any || x.s >= 2; }).sort(function (a, b) { return b.s - a.s || a.p.price - b.p.price; });
-    return sc.slice(0, 3).map(function (x) { return x.p; });
+    return sc.slice(0, n || 3).map(function (x) { return x.p; });
   }
   function aiCardHTML(p) {
     var im = (p.photos && p.photos[0]) || p.photo || p.image || '';
@@ -1205,36 +1344,73 @@
       '<label class="chk cons"><input type="checkbox" id="ai-cons"><span>Я согласен(на) с <a href="#" data-act="privacy">Политикой конфиденциальности</a> и обработкой персональных данных</span></label>' +
       '<div id="ai-oerr" class="err" hidden></div><button class="btn pri dis" id="ai-send" data-act="aisend" type="button">✅ Сформировать заказ</button></div>';
   }
-  var AI_START = ['Девочке', 'Мальчику', 'На выписку', 'До 15 000 ₸'];
-  function aiStat(t) { var x = String(t || '').trim(); if (x.length >= 3 && x.length <= 40) track('aiq', x); }   // v2.2.7: копится в общей Google Таблице через шлюз
-  function aiTopChips() {
-    var out = [], low = {}, cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
-    ((AIW && AIW.top) || []).forEach(function (k) { if (out.length < 5 && !low[k]) { low[k] = 1; out.push(cap(k)); } });
-    AI_START.forEach(function (c) { var k = c.toLowerCase(); if (out.length < 4 && !low[k]) { low[k] = 1; out.push(c); } });
-    return out;
+  var AI_START_DEF = [{ id: 'girl', label: 'Девочке', on: true, kind: 'ask', text: 'Шары девочке', who: 'g' }, { id: 'boy', label: 'Мальчику', on: true, kind: 'ask', text: 'Шары мальчику', who: 'b' }, { id: 'disch', label: 'На выписку', on: true, kind: 'ask', text: 'Шары на выписку', occ: 'd' }, { id: 'b15', label: 'До 15 000 ₸', on: true, kind: 'ask', text: 'Шары до 15000', budget: 15000 }, { id: 'card', label: '💌 Подпись на открытку', on: true, kind: 'card' }, { id: 'surp', label: '🎲 Удиви меня!', on: true, kind: 'surprise' }];
+  function aiChipsCfg() { var l = S.shop && S.shop.settings && S.shop.settings.ai_chips; return (Array.isArray(l) && l.length ? l : AI_START_DEF).filter(function (c) { return c && c.on && c.label; }); }
+  function aiStat(t) { var x = String(t || '').trim(); if (x.length >= 3 && x.length <= 40 && !/^(ещ[её]|другие)/i.test(x)) track('aiq', x); }   // «Ещё варианты?» в частые запросы не попадает
+  function aiChipBarHTML() {
+    var cfg = aiChipsCfg(), low = {}, h = '';
+    cfg.forEach(function (c) { low[c.label.toLowerCase()] = 1; h += '<button class="chip" data-act="aichip" data-c="' + esc(c.id) + '" type="button">' + esc(c.label) + '</button>'; });
+    var extra = 0; ((AIW && AIW.top) || []).forEach(function (k) { var l = String(k).toLowerCase(); if (extra < 2 && !low[l] && !/ещ[её]\s*вариант|^другие/.test(l)) { low[l] = 1; extra++; h += '<button class="chip" data-act="aichip" data-t="' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '" type="button">' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</button>'; } });
+    return h;
   }
   var AI_TOPICS = [['юбил', 'юбилей'], ['рожден', 'день рождения'], ['днюх', 'день рождения'], ['выпис', 'выписка'], ['роддом', 'выписка'], ['новорожд', 'выписка'], ['любим', 'любимой сердце'], ['сердц', 'любимой сердце'], ['цифр', 'цифра'], ['свад', 'свадьба'], ['девоч', ''], ['мальчик', '']];
-  function aiLocalAnswer(text) {   // v2.2.8: подбор из каталога без ИИ — по частым темам, полу и бюджету «до …»
-    var q = { occ: '', who: '', color: '', budget: '', text: '' }, low = String(text || '').toLowerCase().replace(/ё/g, 'е'), words = [];
-    var m = /до\s*(\d[\d\s]*)\s*(тыс|т\b|к\b)?/.exec(low) || /(\d[\d\s]*)\s*(₸|тг|тенге|тыс)/.exec(low);
-    if (m) { var n = parseInt(m[1].replace(/\s/g, ''), 10) || 0; if (m[2] && /тыс|т|к/.test(m[2]) && n < 1000) n *= 1000; if (n >= 500) q.budget = n; }
-    Object.keys(AI_WHO).forEach(function (k) { if (!q.who && AI_WHO[k].some(function (w) { return low.indexOf(w) >= 0; })) q.who = k; });
-    Object.keys(AI_OCC).forEach(function (k) { if (!q.occ && AI_OCC[k].some(function (w) { return low.indexOf(w) >= 0; })) q.occ = k; });
-    AI_TOPICS.forEach(function (t) { if (low.indexOf(t[0]) >= 0 && t[1]) words.push(t[1]); });
-    q.text = words.join(' '); if (!q.budget && !q.who && !q.occ && !q.text) q.text = text;
-    var res = aiQuick(q) || []; AIW.q = q; AIW.res = res; AIW.shown = res.map(function (p) { return p.id; });
-    AIW.msgs.push(res.length ? { role: 'model', text: 'Подобрал наборы из каталога:', products: res.slice(0, 3).map(function (p) { return { id: p.id }; }), quick: true } : { role: 'model', text: 'Точных совпадений в каталоге нет. Уточните пожелание или напишите мастеру — подскажем и сделаем под заказ.', handoff: true, wish: text, quick: true });
+  var AI_YES = ['Подобрала наборы из каталога — смотрите, что нашла! 🎈', 'Нашла для вас пару красивых вариантов ✨', 'Собрала подборку из нашего каталога — по-моему, получилось ярко! 💫'];
+  function aiRemember(list) { var seen = AIW.seen = AIW.seen || {}; list.forEach(function (p) { seen[p.id] = 1; }); }
+  function aiLocalAnswer(text, qo) {   // подбор из каталога без ИИ: по SEO-паспорту, с анти-конфликтами; запоминаем показанное для «Ещё варианты?»
+    var q = qo || aiParse(text), res = aiQuick(q, 400) || [], first = res.slice(0, 3);
+    AIW.q = q; AIW.lastText = text; AIW.seen = {}; aiRemember(first);
+    AIW.msgs.push(first.length ? { role: 'model', text: AI_YES[Math.floor(Math.random() * AI_YES.length)], products: first.map(function (p) { return { id: p.id }; }), quick: true } : { role: 'model', text: 'Точных совпадений в каталоге нет 🙈 Уточните пожелание или напишите мастеру — подскажем и сделаем под заказ.', handoff: true, wish: text, quick: true });
+  }
+  function aiMoreIntent(t) { return t.length <= 30 && /^\s*(покажи\s+)?(ещ[её]|другие)(\s+вариант\S*)?\s*[?!.]*\s*$/i.test(t); }
+  function aiMoreVariants() {   // «🔁 Ещё варианты?»: следующие подходящие наборы по ТОМУ ЖЕ запросу, уже показанные пропускаем
+    var q = AIW.q || aiParse(AIW.lastText || ''); AIW.q = q;
+    var seen = AIW.seen = AIW.seen || {}, all = aiQuick(q, 400), nx = all.filter(function (p) { return !seen[p.id]; });
+    if (!nx.length) { AIW.msgs.push({ role: 'model', text: all.length ? 'Это уже все подходящие наборы по вашему запросу — больше в каталоге нет 🙈 Хотите, мастер сделает особенный под заказ?' : 'По этому запросу в каталоге пока пусто 🙈 Напишите мастеру — придумаем и сделаем под заказ.', handoff: true, wish: AIW.lastText || '', quick: true }); return; }
+    var pick = nx.slice(0, 3); aiRemember(pick);
+    AIW.msgs.push({ role: 'model', text: 'Нашла ещё варианты по тому же запросу 💫', products: pick.map(function (p) { return { id: p.id }; }), quick: true });
+  }
+  var AI_SIGN = {
+    b: ['С днём рождения! Пусть жизнь будет яркой, как воздушные шарики, а мечты взлетают выше облаков 🎈', 'Поздравляю с днём рождения! Желаю море улыбок, тёплых объятий и чудес — каждый день!', 'С праздником! Пусть сегодня сбудется всё, о чём мечтается, а на торте свечи задует самое счастливое желание 🎂'],
+    d: ['С рождением малыша! Пусть дом наполнится смехом, теплом и самыми сладкими снами 💛', 'Поздравляем с выпиской! Здоровья малышу, терпения и огромного счастья маме и папе!', 'Добро пожаловать домой, чудо! Пусть вас всегда окружает любовь 🎈'],
+    j: ['С юбилеем! Пусть годы приносят только мудрость, радость и поводы для праздника 🎉', 'Поздравляем с юбилеем! Здоровья, тепла рядом и яркого настроения каждый день!', 'С юбилеем! Вы — пример того, как красиво и со вкусом жить. Пусть всё задуманное сбывается!'],
+    w: ['С днём свадьбы! Любви вам на долгие годы, нежности каждый день и поводов улыбаться вместе 💍', 'Совет да любовь! Пусть ваша семья будет крепкой, как якорь, и лёгкой, как воздушный шар 🎈', 'Поздравляем молодожёнов! Пусть жизнь будет такой же красивой, как этот день!'],
+    '': ['Пусть этот день будет ярким, как воздушные шарики, и подарит море улыбок! 🎈', 'Поздравляю! Желаю счастья, тепла и чудесных сюрпризов — сегодня и всегда 💖', 'С праздником! Пусть всё задуманное сбывается легко и весело ✨']
+  };
+  function aiSignLocal() { var l = AI_SIGN[(AIW.q && AIW.q.oc) || ''] || AI_SIGN['']; AIW.msgs.push({ role: 'model', text: 'Держите три варианта для открытки 💌\n\n1) ' + l[0] + '\n\n2) ' + l[1] + '\n\n3) ' + l[2], quick: true }); }
+  function aiSurprise(c) {   // «🎲 Удиви меня!»: три яркие композиции из разных разделов; анти-конфликты и бюджет учитываются
+    var q = { wc: (AIW.q && AIW.q.wc) || '', oc: (AIW.q && AIW.q.oc) || '', budget: c.budget || (AIW.q && AIW.q.budget) || '', cat: c.cat || '', tag: c.tag || '', text: '' };
+    var all = aiQuick(q, 400); if (c.who) q.wc = c.who; if (c.occ) q.oc = c.occ; all = aiQuick(q, 400);
+    if (!all.length) { AIW.msgs.push({ role: 'model', text: 'Сюрприз не получился — под такие условия в каталоге пусто 🙈 Напишите мастеру, придумаем что-нибудь особенное!', handoff: true, wish: 'Удивите меня', quick: true }); return; }
+    var pool = all.slice().sort(function () { return Math.random() - 0.5; }).sort(function (a, b) { return (b.hit ? 1 : 0) - (a.hit ? 1 : 0); }).slice(0, 18), pick = [], cats = {};
+    pool.forEach(function (p) { if (pick.length < 3 && !cats[p.category]) { cats[p.category] = 1; pick.push(p); } }); pool.forEach(function (p) { if (pick.length < 3 && pick.indexOf(p) < 0) pick.push(p); });
+    AIW.q = q; AIW.seen = {}; aiRemember(pick); AIW.lastText = 'Удиви меня';
+    AIW.msgs.push({ role: 'model', text: 'Держите сюрприз от Илоны! 🎲 Выбрала три яркие композиции — от самой смелой до самой нежной. Зажмурьтесь и выбирайте сердцем 💖', products: pick.map(function (p) { return { id: p.id }; }), quick: true });
+  }
+  function aiSignAI() {   // «💌 Подпись на открытку»: 3 поздравления от Илоны (ИИ), при сбое — готовые тёплые варианты
+    var q = AIW.q || {}, occ = { b: 'день рождения', d: 'выписка из роддома', j: 'юбилей', w: 'свадьба' }[q.oc] || '', who = { g: 'девочке', b: 'мальчику', k: 'малышу', a: 'взрослому' }[q.wc] || '';
+    var prompt = 'Напиши 3 коротких тёплых и чуть озорных варианта подписи на открытку' + (occ ? ', повод: ' + occ : ', повод не уточнён — сделай универсальные') + (who ? ', кому: ' + who : '') + '. Нумеруй 1), 2), 3). Наборы из каталога не предлагай, product_ids оставь пустым.';
+    aiAsk('💌 Подпись на открытку', prompt, aiSignLocal, true);
+  }
+  function aiChipClick(id) {
+    if (!AIW || AIW.busy) return; var c = aiChipsCfg().filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    AIW.msgs.push({ role: 'user', text: c.label });
+    if (c.kind === 'card') return aiSignAI();
+    if (c.kind === 'surprise') { aiSurprise(c); return aiDraw(); }
+    aiStat(c.label);
+    var q = aiParse(c.text || c.label); if (c.who) q.wc = c.who; if (c.occ) q.oc = c.occ; if (c.cat) q.cat = c.cat; if (c.tag) q.tag = c.tag; if (c.budget) q.budget = c.budget;
+    aiLocalAnswer(c.text || c.label, q); aiDraw();
   }
   function aiChipRun(text) {
     if (!AIW || AIW.busy) return; aiStat(text);
-    AIW.msgs.push({ role: 'user', text: text }); aiLocalAnswer(text); aiDraw();
+    AIW.msgs.push({ role: 'user', text: text }); if (aiMoreIntent(text)) aiMoreVariants(); else aiLocalAnswer(text); aiDraw();
   }
   function aiBodyHTML() {
-    var chips = aiTopChips(), h = '<div class="aichipbar">' + chips.map(function (c) { return '<button class="chip" data-act="aichip" data-t="' + esc(c) + '" type="button">' + esc(c) + '</button>'; }).join('') + '</div><div class="aibody" id="aibody">';
-    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Нажмите подсказку сверху или напишите, для какого праздника и кому нужны шары.</div>') +
-      AIW.msgs.map(function (m) {
+    var lastP = -1; AIW.msgs.forEach(function (m, i) { if (m.products && m.products.length) lastP = i; });
+    var h = '<div class="aichipbar">' + aiChipBarHTML() + '</div><div class="aibody" id="aibody">';
+    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Я Илона, ИИ-декоратор студии «Миллион шаров» 👩🏻‍🎨 Подберу шарики для праздника и подскажу, какие цвета дружат между собой 💖 Нажмите подсказку сверху или просто напишите, какой праздник и для кого, — я всё найду!</div>') +
+      AIW.msgs.map(function (m, mi) {
         var x = '<div class="aim ' + (m.role === 'user' ? 'usr' : 'bot') + '">' + esc(m.text) + '</div>';
-        if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('');
+        if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('') + (mi === lastP && !AIW.busy ? '<div class="aimore"><button class="chip" data-act="aimorev" type="button">🔁 Ещё варианты?</button></div>' : '');
         if (m.handoff) x += '<div class="aic"><small>Это лучше обсудить напрямую с менеджером (администратором).</small>' + aiWaHTML('Здравствуйте! Хочу индивидуальный заказ: ' + (m.wish || aiWish() || 'нужна консультация')) + '</div>';
         return x;
       }).join('') + (AIW.busy ? '<div class="aim bot aiwait">⏳ Подбираю лучшие наборы...</div>' : '') + '</div>' + (AIW.order ? aiOrderHTML(AIW.order) : aiResumeHTML()) +
@@ -1250,7 +1426,7 @@
     AIW = { mode: 'chat', q: { occ: '', who: '', color: '', budget: '', text: '' }, res: null, msgs: [], busy: false, order: null, err: '', sent: false, saved: false, resumed: false };
     var sv = aiSaved(); if (sv) { AIW.msgs = sv.msgs; AIW.resumed = true; AIW.saved = true; }
     var el = document.createElement('div'); el.className = 'aiw';
-    el.innerHTML = '<div class="aihd"><b>🎈 Подобрать шары</b><button class="chip" data-act="aireset" type="button">🗑️ Новый диалог</button><button class="chip" data-act="aiclose" aria-label="Закрыть" type="button">✕ Закрыть</button></div><div class="aicap">💾 Чат хранится на вашем телефоне не более 60 суток</div><div class="aiin"></div>';
+    el.innerHTML = '<div class="aihd"><b>👩🏻‍🎨 Илона • ИИ-декоратор</b><button class="chip" data-act="aireset" type="button">🗑️ Новый диалог</button><button class="chip" data-act="aiclose" aria-label="Закрыть" type="button">✕ Закрыть</button></div><div class="aicap">💾 Чат хранится на вашем телефоне не более 60 суток</div><div class="aiin"></div>';
     document.body.appendChild(el); document.body.classList.add('noscr'); aiDraw();
     api('ai_hints', {}, true).then(function (r) { if (AIW && r && r.top) { AIW.top = r.top; var cb = document.querySelector('.aichipbar'); if (cb) cb.outerHTML = aiBodyHTML().split('</div><div class="aibody"')[0] + '</div>'; } }, function () {});
     el.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'ai-in') { document.body.classList.add('aikb'); aiKb(); setTimeout(function () { var bd = el.querySelector('.aibody'); if (bd) bd.scrollTop = bd.scrollHeight; }, 250); } });
@@ -1291,19 +1467,41 @@
     });
     document.body.appendChild(el);
   }
+  /* v2.2.12: мягкая подсказка Илоны в углу — если каталог листают дольше 25 секунд и ничего не выбрано */
+  var IH = { t0: Date.now(), chosen: false, shown: false, timer: null };
+  function ilonaHintStart() {
+    if (IH.timer) return;
+    document.addEventListener('click', function (e) { var a = e.target && e.target.closest ? e.target.closest('[data-act]') : null; if ((a && /^(add|fav|wa|inc|detail|aiopen)$/.test(a.getAttribute('data-act'))) || (e.target && e.target.closest && e.target.closest('.cbs'))) IH.chosen = true; }, true);
+    IH.timer = setInterval(function () {
+      if (IH.shown || IH.chosen || !aiOn() || !S.shop || ls('ihint') === localDay()) return;
+      if (S.tab !== 'home' || document.querySelector('.aiw,.det,.lb,.ilh') || Date.now() - IH.t0 < 25000) return;
+      IH.shown = true; ls('ihint', localDay());
+      var el = document.createElement('div'); el.className = 'ilh';
+      el.innerHTML = '<button class="ilx" data-act="ilx" type="button" aria-label="Закрыть">✕</button><b>👩🏻‍🎨 Илона</b><span>Не можете выбрать? Подскажу сочетание цветов и фактур — это бесплатно.</span><button class="btn pri" data-act="ilask" type="button">Спросить Илону</button>';
+      document.body.appendChild(el);
+    }, 4000);
+  }
   function aiClose() { S.ret = null; var el = document.querySelector('.aiw'); if (el) el.remove(); document.body.classList.remove('noscr'); AIW = null; }
   function aiSend() {
     var i = document.getElementById('ai-in'), t = i ? i.value.trim() : ''; if (!t || !AIW || AIW.busy) return;
     i.value = '';   // очищаем строку ввода сразу в момент нажатия «➤»
-    aiStat(t); AIW.msgs.push({ role: 'user', text: t.slice(0, 300) }); AIW.busy = true; AIW.err = ''; aiDraw();
-    var done = false, tm = null;
-    function fallback() { if (done) return; done = true; clearTimeout(tm); AIW.busy = false; AIW.err = ''; aiLocalAnswer(t); aiDraw(); }   // НИКОГДА без красной ошибки: локальный подбор
+    if (aiMoreIntent(t)) { AIW.msgs.push({ role: 'user', text: t.slice(0, 300) }); aiMoreVariants(); return aiDraw(); }
+    aiStat(t); aiAsk(t, t, function () { aiLocalAnswer(t); });
+  }
+  function aiAsk(shown, send, fb, skipPush) {   // живой диалог через шлюз; shown — что видит гость, send — что уходит Илоне; при сбое — локальный подбор
+    if (!skipPush) AIW.msgs.push({ role: 'user', text: shown.slice(0, 300) });
+    AIW.busy = true; AIW.err = ''; aiDraw();
+    var done = false, tm = null, plain = send === shown;
+    function fallback() { if (done) return; done = true; clearTimeout(tm); AIW.busy = false; AIW.err = ''; fb(); aiDraw(); }   // НИКОГДА без красной ошибки
     tm = setTimeout(fallback, 30000);
-    api('ai_chat', { dev: devId(), messages: AIW.msgs.slice(-10).map(function (m) { return { role: m.role === 'user' ? 'user' : 'model', text: m.text }; }) }).then(function (r) {
+    var msgs = AIW.msgs.slice(-10).map(function (m) { return { role: m.role === 'user' ? 'user' : 'model', text: m.text }; }); msgs[msgs.length - 1].text = send.slice(0, 300);
+    api('ai_chat', { dev: devId(), messages: msgs }).then(function (r) {
       if (done) return; done = true; clearTimeout(tm);
       if (!r || !r.reply) { done = false; return fallback(); }
-      AIW.busy = false; AIW.msgs.push({ role: 'model', text: r.reply, products: r.products || [], handoff: !!r.handoff, wish: aiWish() });
-      if (r.want_order && r.products && r.products.length) AIW.order = { ids: r.products.map(function (x) { return x.id; }), name: '', phone: '', kind: 'pickup', address: '', date: '', time: '', wish: aiWish() };
+      var q = plain ? aiParse(shown) : (AIW.q || {}), pr = (r.products || []).filter(function (x) { var p = prod(x.id); return p && aiAllowed(q.wc, q.oc, passOf(p)); });   // анти-конфликты и на клиенте
+      AIW.busy = false; if (plain) { AIW.q = q; AIW.lastText = shown; AIW.seen = {}; } aiRemember(pr.map(function (x) { return prod(x.id); }));
+      AIW.msgs.push({ role: 'model', text: r.reply, products: pr, handoff: !!r.handoff, wish: aiWish() });
+      if (r.want_order && pr.length) AIW.order = { ids: pr.map(function (x) { return x.id; }), name: '', phone: '', kind: 'pickup', address: '', date: '', time: '', wish: aiWish() };
       aiDraw();
     }, function () { fallback(); });
   }
@@ -1321,7 +1519,8 @@
     if (!AIW) return;
     if (act === 'aireset') { if (AIW.msgs.length && !confirm('Начать новый диалог? Текущий подбор будет очищен.')) return; AIW.msgs = []; AIW.order = null; AIW.res = null; AIW.sent = false; AIW.saved = false; AIW.resumed = false; AIW.err = ''; ls('aichat', null); return aiDraw(); }
     if (act === 'airesume') { var lp = aiLastIds(); if (!lp) return; AIW.order = { ids: lp.map(function (x) { return x.id; }), name: '', phone: '', kind: 'pickup', address: '', date: '', time: '', wish: aiWish() }; return aiDraw(); }
-    if (act === 'aichip') return aiChipRun(t.getAttribute('data-t'));
+    if (act === 'aimorev') { if (AIW && !AIW.busy) { AIW.msgs.push({ role: 'user', text: 'Ещё варианты?' }); aiMoreVariants(); aiDraw(); } return; }
+    if (act === 'aichip') { var cid = t.getAttribute('data-c'); return cid ? aiChipClick(cid) : aiChipRun(t.getAttribute('data-t')); }
     if (act === 'aiq') { var k = t.getAttribute('data-k'); AIW.q[k] = AIW.q[k] === id ? '' : id; return aiDraw(); }
     if (act === 'aifind') { AIW.res = aiQuick(AIW.q); AIW.shown = (AIW.res || []).map(function (p) { return p.id; }); aiDraw(); setTimeout(function () { var r = document.getElementById('ai-res'); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); return; }
     if (act === 'aiadd') { S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); var ot = t.getAttribute('data-ot') || t.textContent; t.setAttribute('data-ot', ot); t.textContent = '✅ В корзине'; t.classList.add('ok'); setTimeout(function () { t.textContent = ot; t.classList.remove('ok'); }, 2000); return; }
@@ -1333,19 +1532,28 @@
     if (act === 'aisend') return aiOrderSend(t);
   }
 
-  window.SHAR = { S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf };
+  window.SHAR = { S: S, api: api, ls: ls, esc: esc, money: money, errText: errText, ERR: ERR, VER: VER, hydrate: hydrate, loadPhoto: loadPhoto, render: render, loadShop: loadShop, subsOf: subsOf, itemSlug: itemSlug, siteBase: siteBase };
+  function resetCaches() {   // v2.2.12: при смене версии сбрасываем кэш оболочки PWA (фото ph-v1 остаются)
+    try { if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== 'ph-v1'; }).map(function (k) { return caches.delete(k); })); }); } catch (e) {}
+    try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.update(); }); }); } catch (e) {}
+  }
+  function lockWatch() {   // v2.2.12: пока открыто окно (карточка, лупа, фильтр, чат) — фон под ним не прокручивается
+    try { var f = function () { document.body.classList.toggle('mlock', !!document.querySelector('.det,.lb,.fpanel,.aiw,.ilh.open')); }; new MutationObserver(f).observe(document.body, { childList: true }); } catch (e) {}
+  }
   function boot() {
+    lockWatch();
     upInit();
     var th = ls('theme'); if (th) document.documentElement.setAttribute('data-theme', th);
     var vv = ls('vmode'); S.view = ['grid', 'list', 'big', 'reels'].indexOf(vv) >= 0 ? vv : 'grid'; S.hdr = ls('hdr') === 1;
     var pz0 = ls('prize'); S.prize = pz0 && pz0.exp > Date.now() ? pz0 : null;
-    S.favs = ls('favs') || []; S.cart = ls('cart') || {}; S.addons = ls('addons') || {}; S.singles = ls('singles') || {};
+    S.upsell = ls('upsell') || {}; S.favs = ls('favs') || []; S.cart = ls('cart') || {}; S.addons = ls('addons') || {}; S.singles = ls('singles') || {};
     var dr = ls('draft'); if (dr) { S.form = Object.assign({ kind: 'pickup' }, dr); S.form.gift = S.form.gift || {}; }
     applyConfig(ls('cfg'));
     var cached = ls('shop'); if (cached) S.shop = cached;
     if (/^#g=/.test(location.hash)) { S.hl = location.hash.slice(3); S.tab = 'more'; S.sub = 'gallery'; }
     if (location.hash === '#care') { S.tab = 'more'; S.sub = 'care'; }
     var dm = /^#nabor-(.+)$/.exec(location.hash); if (dm) S.deep = decodeURIComponent(dm[1]);
+    var im = /[?&]item=([^&#]+)/.exec(location.search); if (im) { try { S.deep = decodeURIComponent(im[1]); } catch (e) { S.deep = im[1]; } }
     if (S.shop || S.hl) render(); else $('#app').innerHTML = '<div class="boot">🎈 Загружаем витрину…</div>';
     if (S.sub === 'gallery') { var cg = ls('gallery'); if (cg) S.gal = cg; }
     tryDeep();
@@ -1353,6 +1561,7 @@
     fetch('config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (c) {
       if (c) { applyConfig(c); ls('cfg', c); }
       var day = localDay(); if (ls('visit') !== day && CFG.gateway) { ls('visit', day); track('visit'); }
+      var fm = /[?&]from=([A-Za-z0-9_]+)/.exec(location.search); if (fm && CFG.gateway) { var fs = fm[1].toLowerCase(); if (!/^(instagram|2gis|whatsapp|google|yandex|telegram|tiktok)$/.test(fs)) fs = 'other'; if (ls('srcday') !== day + fs) { ls('srcday', day + fs); track('src', fs); } }
       return loadShop();
     }).then(function () {
       S.favs = S.favs.filter(prod); if (S.shop) { for (var k in S.cart) if (!prod(k)) delete S.cart[k]; }
@@ -1360,7 +1569,8 @@
       if (S.sub === 'gallery') loadGallery();
       tryDeep(true);
       watchSW();
-      var seenV = ls('seenVer'); if (seenV !== VER) { ls('seenVer', VER); }
+      var seenV = ls('seenVer'); if (seenV !== VER) { ls('seenVer', VER); resetCaches(); }
+      seoBase(); ilonaHintStart();
     });
   }
   boot();

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /gateway/
+Sitemap: https://gints-zko.github.io/shar/sitemap.xml
