@@ -2,7 +2,7 @@
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.2.14';
+  var VER = 'v2.3.1';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '', site: {} };
   var SITE_DEF = { addr: 'ул. Сарайшык, 27/1', place: 'ДК Зенит', floor: '1 этаж', hours: '09:00-22:00', rating: 4.9, rcount: 26, gis: '', gsc: '', ywm: '', domain: '', reviews: [], upsell: [{ title: 'Грузик для шара', price: 0 }, { title: 'Пакет для шаров', price: 0 }, { title: 'Обработка Hi-Float', price: 0 }, { title: 'Открытка', price: 0 }] };
   var PROJECTS = [
@@ -38,6 +38,7 @@
     bad_name: 'Укажите имя (не короче 2 букв).', bad_phone: 'Телефон указан неверно. Нужен номер вида +7 777 123 45 67.',
     need_address: 'Для доставки укажите адрес.', bad_date: 'Дата указана неверно.', bad_item: 'Одной из позиций уже нет в продаже. Обновите страницу и соберите корзину заново.',
     empty_cart: 'Корзина пуста.', bad_text: 'Напишите текст отзыва (не короче 3 знаков).', bad_rating: 'Поставьте оценку от 1 до 5 звёзд.',
+    bad_vlink: 'Ссылка должна вести на Instagram Reels, TikTok или YouTube Shorts (начинаться с https://).', video_big: 'Видео тяжелее 19,9 МБ — обрежьте фрагмент.', bad_video: 'Видео не подошло (нужен MP4, MOV или WebM).', video_tg: 'Телеграм не принял видео, попробуйте ещё раз.', no_video: 'Видео не найдено.', video_unavailable: 'Видео сейчас недоступно, попробуйте позже.',
     bad_photo: 'Фото не подошло (нужен JPEG, PNG или WebP).', photo_big: 'Фото слишком большое, выберите другое.', no_photo: 'Фото не найдено.', photo_unavailable: 'Фото сейчас недоступно.',
     bad_master: 'Неверный пароль.', promo_bad: 'Такого промокода нет или он уже не действует.', promo_empty: 'Введите промокод.', bad_gift_name: 'Укажите имя получателя подарка.', bad_gift_phone: 'Телефон получателя указан неверно.'
   };
@@ -48,9 +49,9 @@
     game_off: 'Игра сейчас выключена.', game_over: 'На сегодня попытки закончились — приходите завтра!', bad_cell: 'Эта карточка уже открыта.', bad_dev: 'Не удалось определить устройство. Обновите страницу.',
     prize_bad: 'Купон приза недействителен или уже использован — он убран из корзины.', duplicate_wait: 'Запрос уже обрабатывается — подождите несколько секунд.',
     no_photo_channel: 'Канал для фото не настроен: владельцу нужно указать «Канал фото» в админке (Единый пульт «ГИНЦ ЗКО»).', bad_channel: 'Номер канала указан неверно (нужен вид -100…).', game_noprize: 'Включите хотя бы один приз.',
-    ai_off: 'Илона сейчас отдыхает — загляните позже или напишите нам в WhatsApp.', protected: 'Этот пункт защищён и не удаляется.', in_use: 'Пункт используется — сначала перенесите связанные записи.', bad_cat: 'Выберите категорию из списка.', dup_phone: 'Клиент с таким телефоном уже есть.', bad_sum: 'Проверьте сумму.', use_cancel: 'Для отмены нажмите «Отмена» и выберите исход.', no_cost: 'Укажите затраты.', already: 'Уже выполнено.', forbidden: 'Доступ запрещён.', locked: 'Слишком много попыток. Подождите.', bad_list: 'Неизвестный список.', too_many: 'Слишком много запросов. Подождите.', dup_name: 'Такое название уже есть.', bad_status: 'Неизвестный статус.', bad_date: 'Проверьте дату.', bad_price: 'Проверьте цену.',
+    ai_off: 'ИИлона сейчас отдыхает — загляните позже или напишите нам в WhatsApp.', protected: 'Этот пункт защищён и не удаляется.', in_use: 'Пункт используется — сначала перенесите связанные записи.', bad_cat: 'Выберите категорию из списка.', dup_phone: 'Клиент с таким телефоном уже есть.', bad_sum: 'Проверьте сумму.', use_cancel: 'Для отмены нажмите «Отмена» и выберите исход.', no_cost: 'Укажите затраты.', already: 'Уже выполнено.', forbidden: 'Доступ запрещён.', locked: 'Слишком много попыток. Подождите.', bad_list: 'Неизвестный список.', too_many: 'Слишком много запросов. Подождите.', dup_name: 'Такое название уже есть.', bad_status: 'Неизвестный статус.', bad_date: 'Проверьте дату.', bad_price: 'Проверьте цену.',
     no_gemini_key: 'ИИ не подключён: ключ Gemini хранится в Свойствах скрипта шлюза. Автору нужно передать его через защищённую форму в админке.', gemini_fail: 'Сервис ИИ сейчас не ответил. Подождите минуту и повторите.', ai_bad: 'ИИ вернул непонятный ответ. Повторите попытку.',
-    bad_price: 'Укажите цену набора в тенге (число больше нуля).', bad_mode: 'Выберите режим учёта склада.', nothing: 'Выбранные фото уже использованы или удалены — обновите «Склад фото».', no_items: 'Список позиций пуст.', busy: 'Слишком много обращений — подождите минуту.', bad_gemini: 'Ключ Gemini выглядит неверно.'
+    bad_price: 'Укажите цену набора в тенге (число больше нуля).', no_options: 'Дополнительных опций пока нет — создайте их в «➕ Дополнительные опции».', opts_off: 'Все дополнительные опции сейчас выключены — откройте «➕ Дополнительные опции», укажите цены и включите нужные.', no_filters: 'Меток для фильтра пока нет: создайте их в «🎛️ Фильтры витрины».', bad_mode: 'Действие не распознано. Обновите страницу и повторите.', nothing: 'Выбранные фото уже использованы или удалены — обновите «Склад фото».', no_items: 'Список позиций пуст.', busy: 'Слишком много обращений — подождите минуту.', bad_gemini: 'Ключ Gemini выглядит неверно.'
   });
   function errText(e) { return ERR[e && e.code] || 'Что-то пошло не так. Попробуйте ещё раз или напишите в WhatsApp.'; }
   function api(action, data, keep) {
@@ -336,7 +337,7 @@
       (p.colors.length ? '<div class="dots">' + p.colors.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
       (full ? '<div class="zrow"><button class="btn blue" data-act="zoom" data-id="' + esc(p.id) + '" type="button">🔍 Увеличить</button><button class="btn blue" data-act="shareset" data-id="' + esc(p.id) + '" type="button">🔗 Поделиться товаром</button></div><div class="sost"><h3>📋 Состав</h3>' + (descHTML(p) || '<p class="pre">Состав уточняйте в WhatsApp.</p>') + '</div>' : (hasDesc(p) ? '<details data-seen="' + esc(p.id) + '"><summary>Описание / состав</summary>' + descHTML(p) + '</details>' : '')) +
       '<details data-seen="' + esc(p.id) + '"><summary>➕ Добавки к заказу</summary><div class="adbox" data-adbox="' + esc(p.id) + '">' + adHTML(p.id) + '</div></details>' +
-      '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">💬 Заказать / Спросить в WhatsApp в 1 клик</a>' +
+      (full ? videoHTML(p) : '') + '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">💬 Заказать / Спросить в WhatsApp в 1 клик</a>' +
       '<div class="row">' + (full ? '' : '<button class="btn" data-act="detail" data-id="' + esc(p.id) + '" type="button">Подробнее</button>') + cbHTML(p.id, '') + '<button class="btn fav ico' + (fav ? ' on' : '') + '" data-act="fav" data-id="' + esc(p.id) + '" aria-label="В избранное" type="button">' + (fav ? '❤️' : '🤍') + '</button><button class="shr" data-act="shareset" data-id="' + esc(p.id) + '" type="button" aria-label="Поделиться"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button></div>' +
       (c && c.booking && bu ? '<a class="btn bk" href="' + esc(bu) + '" target="_blank" rel="noopener">📅 Забронировать дату в Онлайн-записях</a>' : '') + (full ? similarHTML(p) : '') + '</div></div>';
   }
@@ -391,7 +392,7 @@
       (p.hit ? '<span class="hit">🔥 Хит продаж</span>' : '') + (sale ? '<span class="sale">-' + sale + '%</span>' : '') + (ph.length > 1 ? '<span class="rcnt">1 / ' + ph.length + '</span>' : '') + '</div>' +
       '<div class="rinfo"><h3>' + esc(p.title) + '</h3>' + priceBlock(p) +
       '<div class="rbtn"><button class="btn blue" data-act="zoom" data-id="' + esc(p.id) + '">🔍 Увеличить</button><button class="btn" data-act="comp" data-id="' + esc(p.id) + '">📋 Состав</button><button class="btn rb fav' + (fav ? ' on' : '') + '" data-act="fav" data-id="' + esc(p.id) + '">' + (fav ? '❤️' : '🤍') + '</button><button class="shr" data-act="shareset" data-id="' + esc(p.id) + '" type="button" aria-label="Поделиться"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button>' + cbHTML(p.id, 'rb') + '</div>' +
-      '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">🟢 ЗАКАЗАТЬ В WHATSAPP</a></div>' +
+      videoHTML(p) + '<a class="btn wa" data-act="wa" data-id="' + esc(p.id) + '" href="' + esc(waProduct(p)) + '" target="_blank" rel="noopener">🟢 ЗАКАЗАТЬ В WHATSAPP</a></div>' +
       '<div class="sheet"><button class="btn" data-act="comp" data-id="' + esc(p.id) + '">✕ Закрыть</button><h3>' + esc(p.title) + '</h3>' + (descHTML(p) || '<p class="pre">Состав уточняйте в WhatsApp.</p>') + (p.colors.length ? '<div class="dots">' + p.colors.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '<h3 style="margin-top:12px">➕ Добавки к заказу</h3><div class="adbox" data-adbox="' + esc(p.id) + '">' + adHTML(p.id) + '</div></div></section>';
   }
   function reelsHTML() {
@@ -432,7 +433,7 @@
   }
   function cbInner(id, cls) {
     var q = S.cart[id] || 0, e = esc(id);
-    if (!q) return '<button class="btn pri cbb ' + cls + '" data-act="cbadd" data-id="' + e + '" type="button">' + (cls === 'ico' ? '🛒' : '🛒 В корзину') + '</button>';
+    if (!q) return '<button class="btn pri cbb ' + cls + '" data-act="cbadd" data-id="' + e + '" type="button" aria-label="В корзину">' + (cls === 'ico' ? '🛒' : '🛒 В корзину') + '</button>';
     return '<span class="cbw ' + cls + '"><button class="btn" data-act="cbdec" data-id="' + e + '" type="button" aria-label="Убавить">−</button><b>✅ В корзине: ' + q + '</b><button class="btn" data-act="cbinc" data-id="' + e + '" type="button" aria-label="Добавить">+</button></span>';
   }
   function cbHTML(id, cls) { return '<span class="cbs" data-cb="' + esc(id) + '" data-cls="' + cls + '">' + cbInner(id, cls) + '</span>'; }
@@ -493,7 +494,7 @@
     return h;
   }
   /* ----- вкладка «Ещё» ----- */
-  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['contacts', '📍', 'Контакты и как добраться', 'адрес · график · маршрут 2ГИС'], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы']];
+  var MORE = [['gallery', '📸', 'Наши оформления', 'Расчёт по фото'], ['delivery', '🚚', 'Доставка и оплата', ''], ['contacts', '📍', 'Контакты и как добраться', 'адрес · график · маршрут 2ГИС'], ['reviews', '💬', 'Отзывы покупателей', ''], ['faq', '❓', 'Частые вопросы', 'FAQ'], ['care', '💡', 'Памятка по уходу за шарами', ''], ['news', '✨', 'Что нового', 'шары, композиции, корзина, ИИлона'], ['game', '🎁', 'Счастливые карточки', '3 попытки в день'], ['projects', '🌐', 'Другие проекты ГИНЦ ЗКО', ''], ['install', '📲', 'Установить приложение', ''], ['stats', '📊', 'Статистика магазина', 'посещаемость и заказы']];
   function backBtn() { return '<button class="btn back" data-act="more">← Назад в «Ещё»</button>'; }
   function viewMore() {
     var bu = bookUrl();
@@ -560,6 +561,7 @@
     switch (S.sub) {
       case 'gallery': return viewGallery();
       case 'delivery': return backBtn() + '<h2>🚚 Доставка и оплата</h2><div class="box pre">' + esc(setting('delivery')) + '</div><a class="btn wa" href="' + esc(waLink('Здравствуйте! Хочу уточнить условия доставки.')) + '" target="_blank" rel="noopener">🟢 Спросить в WhatsApp</a>';
+      case 'news': return backBtn() + whatsNewHTML();
       case 'faq': return backBtn() + '<h2>❓ Частые вопросы</h2><div class="box pre tail">' + esc(setting('faq')) + '</div>';
       case 'care': return backBtn() + '<h2>💡 Памятка по уходу за шарами</h2><div class="box pre tail">' + esc(setting('care')) + '</div>';
       case 'projects': return backBtn() + '<h2>🌐 Другие проекты ГИНЦ ЗКО</h2>' + PROJECTS.filter(function (p) { return p.url !== siteBase(); }).map(function (p) { return '<a class="box proj" href="' + esc(p.url) + '" target="_blank" rel="noopener"><b>' + p.icon + '</b><span><strong>' + esc(p.title) + '</strong><br>' + esc(p.text) + '</span><i>↗</i></a>'; }).join('');
@@ -584,10 +586,12 @@
     '📲 Улучшенные фото: на iPhone больше нет обрезанных картинок в плитках.',
     '⬆️ Кнопка «Наверх» в длинных списках.'];
   var NEWS_LOG = window.SHAR_NEWS = [
+    { v: 'v2.2.16', d: '14.12.2026', items: ['🎬 У наборов появился видеообзор: нажмите «🎬 Видеообзор» в карточке — ролик загрузится и запустится по кнопке Play.', '🎬 Кнопка «Смотреть видео вживую» ведёт на ролик студии в Instagram Reels, TikTok или YouTube Shorts.', '👩🏻‍🎨 Виртуальный декоратор теперь называется «ИИлона» (ИИ + Илона) — спросите её про цвета, фактуры и готовый набор.'] },
+    { v: 'v2.2.15', d: '14.12.2026', items: ['🛒 Складывайте любимые шары и композиции в корзину и оформляйте заказ за пару касаний.', '🎈 Нижняя кнопка «Каталог» возвращает в самое начало: закрывает окна, чистит поиск и фильтры и поднимает страницу наверх.', '👩🏻‍🎨 Декоратор ИИлона подбирает шары и композиции под праздник и бюджет — просто напишите ей, что хотите.', '✨ Раздел «Что нового» стал живым: здесь коротко и по-человечески про всё, что появилось на витрине.'] },
     { v: 'v2.2.14', d: '12.12.2026', items: ['🔘 Админка: рабочие радиокнопки режима склада в «Помощи ИИ».', '🪪 Починен SEO-паспорт «Кому / Повод».', '✏️ Кнопка «Изменить» в каталоге.'] },
-    { v: 'v2.2.13', d: '11.12.2026', items: ['👩🏻‍🎨 Илона стала живее: женский род, озорной тон, простые слова (термины — если гость заговорил первым).', '💌 «Подпись на открытку», 🎲 «Удиви меня!» и рабочее «🔁 Ещё варианты?»; кнопки чата настраиваются в Админке.', '🪪 SEO-паспорт карточки (Кому / Повод) и строгие анти-конфликты: мальчику — не «девочке», взрослому — не детское.'] },
-    { v: 'v2.2.12', d: '10.12.2026', items: ['👩🏻‍🎨 Илона — виртуальный ИИ-декоратор шаров: знает все фактуры и палитры.', '🔗 ЧПУ-ссылки ?item=… и SEO карточек (Open Graph, Schema.org).', '💬 WhatsApp в 1 клик, похожие наборы, «С этим часто берут», контакты и отзывы по районам.'] },
-    { v: 'v2.2.11', d: '08.12.2026', items: ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.'] },
+    { v: 'v2.2.13', d: '11.12.2026', items: ['👩🏻‍🎨 ИИлона стала живее: женский род, озорной тон, простые слова (термины — если гость заговорил первым).', '💌 «Подпись на открытку», 🎲 «Удиви меня!» и рабочее «🔁 Ещё варианты?»; кнопки чата настраиваются в Админке.', '🪪 SEO-паспорт карточки (Кому / Повод) и строгие анти-конфликты: мальчику — не «девочке», взрослому — не детское.'] },
+    { v: 'v2.2.12', d: '10.12.2026', items: ['👩🏻‍🎨 ИИлона — виртуальный ИИ-декоратор шаров: знает все фактуры и палитры.', '🔗 ЧПУ-ссылки ?item=… и SEO карточек (Open Graph, Schema.org).', '💬 WhatsApp в 1 клик, похожие наборы, «С этим часто берут», контакты и отзывы по районам.'] },
+    { v: 'v2.2.11', d: '08.12.2026', items: ['👤 Везде вместо прежнего обращения теперь слово «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.'] },
     { v: 'v2.2.10', d: '08.12.2026', items: ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).'] },
     { v: 'v2.2.9', d: '07.12.2026', items: ['🧠 ИИ работает на одной модели — Google Gemini Flash (Latest); при сбое Google шлюз возвращает понятную причину.'] },
     { v: 'v2.2.8', d: '07.12.2026', items: ['💬 ИИ-чат: ручной ввод не падает в ошибку — ждём шлюз до 30 сек («⏳ Подбираю лучшие наборы...»), при задержке или потере сети сразу подбираем наборы из каталога без ИИ; строка ввода очищается в момент нажатия «➤».','👁️ «Смотреть набор» в карточке чата снова открывает полное окно набора.','🎁 Мини-игра: когда попытки кончились, через 0,8 сек показываем, где прятались призы.'] },
@@ -600,8 +604,12 @@
     { v: 'v2.2.1', d: '04.12.2026', items: ['🎈 ИИ-помощник «Подобрать шары» (быстрый подбор и живой диалог).', '⚡ «Успей забрать» и 🎈 «В наличии в студии» — готовые наборы без ожидания.', '🔐 Вход в админку: ?admin=1#admin и по номеру версии.'] },
     { v: 'v2.2.0 и ранее', d: '', items: NEWS_OLD }
   ];
+  var NEWS_PRIV = /админ|Админк|шлюз|Книг[аи] учёта|Прайс|себестоим|SEO|BYOK|CRM|журнал версий|паспорт|радиокнопк/i;   // v2.2.15: покупателям — только про шары, композиции, заказ и ИИлону
+  function newsPub() {
+    return NEWS_LOG.map(function (n) { return { v: n.v, d: n.d, items: n.items.filter(function (x) { return !NEWS_PRIV.test(x); }) }; }).filter(function (n) { return n.items.length; });
+  }
   function newsLogHTML() {
-    return NEWS_LOG.map(function (n, i) { return '<details class="nv"' + (i === 0 ? ' open' : '') + '><summary>' + (i === 0 ? '✨ ' : '') + 'Версия ' + esc(n.v) + (n.d ? ' • от ' + esc(n.d) : '') + '</summary><ul class="news">' + n.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>'; }).join('');
+    return newsPub().map(function (n, i) { return '<details class="nv"' + (i === 0 ? ' open' : '') + '><summary>' + (i === 0 ? '✨ ' : '') + 'Версия ' + esc(n.v) + (n.d ? ' • от ' + esc(n.d) : '') + '</summary><ul class="news">' + n.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>'; }).join('');
   }
   function whatsNewHTML() { return '<h2>✨ Что нового</h2><div class="box">' + newsLogHTML() + '</div>'; }
   function showNews() {
@@ -682,7 +690,16 @@
     try { if (/^#nabor-/.test(location.hash) || /[?&]item=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) {}
     resetSeo();
   }
+  function resetCatalog() {   // v2.2.15: нижняя кнопка «Каталог» — полный сброс в начало каталога
+    try { closeAllLayers(); } catch (e) {}
+    try { closeDetail(); } catch (e) {}
+    try { fClose(); } catch (e) {}
+    document.querySelectorAll('.lb,.det,.dom-lb,.ctor-lb,.calc-lb,.pp-lb,.ask-lb,.fdr.on,.fpanel,.news-lb').forEach(function (n) { if (n.id !== 'adm' && !n.closest('#adm')) n.remove(); });
+    S.cat = ''; S.sub2 = ''; S.sub = ''; S.q = ''; S.hl = ''; S.color = ''; S.budget = 'all'; S.fsel = {}; S.fdraft = null; S.ret = null; S.done = null; S.tab = 'home';
+    render(); window.scrollTo(0, 0); setTimeout(function () { window.scrollTo(0, 0); }, 0);
+  }
   function tab(t) {
+    if (t === 'home') return resetCatalog();
     S.tab = t; S.sub = t === 'more' ? S.sub : ''; if (t !== 'cart') S.done = null; render(); window.scrollTo(0, 0);
   }
   function openSub(sub) {
@@ -725,6 +742,46 @@
       '<div class="row"><button class="btn" data-act="detail" data-id="' + esc(p.id) + '">Подробнее</button>' + cbHTML(p.id, 'ico') + '<button class="shr" data-act="shareset" data-id="' + esc(p.id) + '" type="button" aria-label="Поделиться"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button></div></div></div>';
   }
   function card(p) { var m = vm(); return m === 'list' ? cardList(p) : m === 'big' ? cardBig(p, false) : cardGrid(p); }
+  /* ---------- v2.2.16: видеообзор набора. Файл лежит в закрытом канале, шлюз отдаёт его кусками; браузер покупателя кэширует (Cache Storage) — GitHub и шлюз не нагружаются. Без автозапуска ---------- */
+  var VV = {}, VP = {};
+  function safeVlink(u) { u = String(u || '').trim(); return /^https:\/\/([a-z0-9\-]+\.)?(instagram\.com|tiktok\.com|youtube\.com|youtu\.be)\/\S+$/i.test(u) ? u : ''; }
+  function videoHTML(p) {
+    var h = '', u = safeVlink(p.vlink);
+    if (p.video) h += '<button class="btn vid" data-act="vplay" data-id="' + esc(p.id) + '" type="button">🎬 Видеообзор</button><div class="vbox" hidden></div>';
+    if (u) h += '<a class="btn vlive" data-act="vlive" data-id="' + esc(p.id) + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">🎬 Смотреть видео вживую</a>';
+    return h ? '<div class="vrow">' + h + '</div>' : '';
+  }
+  function vcGet(id) { try { return caches.open('vid-v1').then(function (c) { return c.match('/__vid/' + encodeURIComponent(id)); }).then(function (r) { return r ? r.blob() : null; }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } }
+  function vcPut(id, b) { try { caches.open('vid-v1').then(function (c) { return c.put('/__vid/' + encodeURIComponent(id), new Response(b)); }).catch(function () {}); } catch (e) {} }
+  function loadVideo(id, onp) {
+    if (VV[id]) return Promise.resolve(VV[id]);
+    if (VP[id]) return VP[id];
+    VP[id] = vcGet(id).then(function (b) {
+      if (b) { VV[id] = URL.createObjectURL(b); return VV[id]; }
+      var parts = [], off = 0, mime = 'video/mp4';
+      function step() {
+        return api('video', { id: id, off: off, t: S.admT || undefined }).then(function (r) {
+          var bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          parts.push(u); off += r.n; mime = r.mime || mime; if (onp) onp(r.total ? Math.min(100, Math.round(off * 100 / r.total)) : 0);
+          if (r.n > 0 && off < r.total) return step();
+        });
+      }
+      return step().then(function () { var blob = new Blob(parts, { type: mime }); vcPut(id, blob); VV[id] = URL.createObjectURL(blob); return VV[id]; });
+    });
+    VP[id].then(null, function () { delete VP[id]; });
+    return VP[id];
+  }
+  function vplay(t, id) {
+    var row = t.closest('.vrow'), box = row && row.querySelector('.vbox'), p = prod(id); if (!box || !p || !p.video) return;
+    if (!box.hidden) { var v0 = box.querySelector('video'); if (v0) v0.pause(); box.hidden = true; t.textContent = '🎬 Видеообзор'; return; }
+    box.hidden = false;
+    if (box.getAttribute('data-ready')) { t.textContent = '✕ Свернуть видео'; return; }
+    if (box.getAttribute('data-busy')) return; box.setAttribute('data-busy', '1');
+    box.innerHTML = '<div class="vload">⏳ Загружаю видео… <b>0%</b></div>'; t.textContent = '✕ Свернуть видео';
+    loadVideo(p.video, function (n) { var b = box.querySelector('b'); if (b) b.textContent = n + '%'; }).then(function (u) {
+      box.innerHTML = '<video class="vplayer" controls playsinline preload="metadata" src="' + u + '"></video>'; box.setAttribute('data-ready', '1'); box.removeAttribute('data-busy');
+    }, function () { box.removeAttribute('data-busy'); box.innerHTML = '<div class="vload">⚠️ Видео не загрузилось. Попробуйте позже или напишите нам в WhatsApp.</div>'; });
+  }
   function openDetail(p) {
     if (!p) return; closeDetail(); seen(p.id);
     var el = document.createElement('div'); el.className = 'det';
@@ -1123,7 +1180,7 @@
     if (act === 'gift') return;
     if (S.tab === 'cart' || S.sub === 'reviews') readForm();
     switch (act) {
-      case 'tab': if (id === 'home') { closeAllLayers(); S.cat = ''; S.sub2 = ''; S.sub = ''; S.q = ''; S.ret = null; S.done = null; S.tab = 'home'; render(); window.scrollTo(0, 0); return; }
+      case 'tab': if (id === 'home') { resetCatalog(); return; }
         document.body.classList.remove('noscr', 'fplock'); var aw = document.querySelector('.aiw'); if (aw && aw.style.display !== 'none') { aw.style.display = 'none'; S.ret = { label: '← Вернуться в чат с ИИ', kind: 'chat' }; } return tab(id);
       case 'goback': var aw2 = document.querySelector('.aiw'); if (S.ret && S.ret.kind === 'chat' && aw2) { aw2.style.display = ''; document.body.classList.add('noscr'); S.ret = null; render(); return; } S.ret = null; return tab('home');;
       case 'home': S.done = null; return tab('home');
@@ -1134,6 +1191,7 @@
       case 'stper': S.st.per = id; return render();
       case 'vmode': S.view = id; ls('vmode', id); render(); return window.scrollTo(0, 0);
       case 'detail': return openDetail(prod(id));
+      case 'vplay': return vplay(t, id);
       case 'dclose': return closeDetail();
       case 'gpick': return gamePick(+id, t);
       case 'gretry': return loadGame();
@@ -1172,7 +1230,7 @@
         render(); var sc2 = $('#rscroll'), sl2 = sc2 && sc2.querySelector('[data-slide="' + id + '"]'); if (sl2) sc2.scrollTop = sl2.offsetTop; else { var c = document.querySelector('[data-card="' + id + '"]'); if (c) c.scrollIntoView({ block: 'center' }); }
         setTimeout(function () { S.hl = ''; var cc = document.querySelector('[data-card="' + id + '"]'); if (cc) cc.classList.remove('hl'); }, 2500); return;
       case 'wa': track('wa', id); return;
-      case 'cbadd': case 'cbinc': S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); cbRefresh(id); return;
+      case 'cbadd': case 'cbinc': S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); cbRefresh(id); if (act === 'cbadd') toastMsg('✅ Добавлено в корзину'); return;
       case 'cbdec': if ((S.cart[id] || 0) > 1) S.cart[id]--; else delete S.cart[id]; save(); updNav(); cbRefresh(id); return;
       case 'add': S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); var ot = t.textContent; t.textContent = '✅ Добавлено'; setTimeout(function () { t.textContent = ot; }, 1000); return;
       case 'fav': var k = S.favs.indexOf(id); if (k >= 0) S.favs.splice(k, 1); else { S.favs.push(id); track('fav', id); } save(); updNav();
@@ -1283,7 +1341,7 @@
   function catIn(p, id) { return descIds(id).indexOf(p.category) >= 0; }
   function aiOn() { return !!(S.shop && S.shop.settings && S.shop.settings.ai); }
   function aiSaved() { var v = ls('aichat'); if (v && v.msgs && v.msgs.length && Date.now() - v.t < 60 * 864e5) return v; if (v) ls('aichat', null); return null; }
-  function aiBtnHTML() { return aiOn() ? '<button class="aibtn ilona" data-act="aiopen" type="button">' + (aiSaved() ? '▶ Продолжить разговор с Илоной' : '👩🏻‍🎨 Илона • ИИ-декоратор шаров') + '</button>' : ''; }
+  function aiBtnHTML() { return aiOn() ? '<button class="aibtn ilona" data-act="aiopen" type="button">' + (aiSaved() ? '▶ Продолжить разговор с ИИлоной' : '👩🏻‍🎨 ИИлона • ИИ-декоратор шаров') + '</button>' : ''; }
   function aiHay(p) {
     var c = catOf(p), f = []; try { for (var k in (p.filt || {})) f = f.concat(p.filt[k]); } catch (e) {}
     return [p.title, p.description, p.compound, c ? c.title : '', (p.colors || []).join(' '), f.join(' ')].join(' ').toLowerCase().replace(/ё/g, 'е');
@@ -1384,9 +1442,9 @@
     var pool = all.slice().sort(function () { return Math.random() - 0.5; }).sort(function (a, b) { return (b.hit ? 1 : 0) - (a.hit ? 1 : 0); }).slice(0, 18), pick = [], cats = {};
     pool.forEach(function (p) { if (pick.length < 3 && !cats[p.category]) { cats[p.category] = 1; pick.push(p); } }); pool.forEach(function (p) { if (pick.length < 3 && pick.indexOf(p) < 0) pick.push(p); });
     AIW.q = q; AIW.seen = {}; aiRemember(pick); AIW.lastText = 'Удиви меня';
-    AIW.msgs.push({ role: 'model', text: 'Держите сюрприз от Илоны! 🎲 Выбрала три яркие композиции — от самой смелой до самой нежной. Зажмурьтесь и выбирайте сердцем 💖', products: pick.map(function (p) { return { id: p.id }; }), quick: true });
+    AIW.msgs.push({ role: 'model', text: 'Держите сюрприз от ИИлоны! 🎲 Выбрала три яркие композиции — от самой смелой до самой нежной. Зажмурьтесь и выбирайте сердцем 💖', products: pick.map(function (p) { return { id: p.id }; }), quick: true });
   }
-  function aiSignAI() {   // «💌 Подпись на открытку»: 3 поздравления от Илоны (ИИ), при сбое — готовые тёплые варианты
+  function aiSignAI() {   // «💌 Подпись на открытку»: 3 поздравления от ИИлоны (ИИ), при сбое — готовые тёплые варианты
     var q = AIW.q || {}, occ = { b: 'день рождения', d: 'выписка из роддома', j: 'юбилей', w: 'свадьба' }[q.oc] || '', who = { g: 'девочке', b: 'мальчику', k: 'малышу', a: 'взрослому' }[q.wc] || '';
     var prompt = 'Напиши 3 коротких тёплых и чуть озорных варианта подписи на открытку' + (occ ? ', повод: ' + occ : ', повод не уточнён — сделай универсальные') + (who ? ', кому: ' + who : '') + '. Нумеруй 1), 2), 3). Наборы из каталога не предлагай, product_ids оставь пустым.';
     aiAsk('💌 Подпись на открытку', prompt, aiSignLocal, true);
@@ -1407,7 +1465,7 @@
   function aiBodyHTML() {
     var lastP = -1; AIW.msgs.forEach(function (m, i) { if (m.products && m.products.length) lastP = i; });
     var h = '<div class="aichipbar">' + aiChipBarHTML() + '</div><div class="aibody" id="aibody">';
-    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Я Илона, ИИ-декоратор студии «Миллион шаров» 👩🏻‍🎨 Подберу шарики для праздника и подскажу, какие цвета дружат между собой 💖 Нажмите подсказку сверху или просто напишите, какой праздник и для кого, — я всё найду!</div>') +
+    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Я ИИлона, ИИ-декоратор студии «Миллион шаров» 👩🏻‍🎨 Подберу шарики для праздника и подскажу, какие цвета дружат между собой 💖 Нажмите подсказку сверху или просто напишите, какой праздник и для кого, — я всё найду!</div>') +
       AIW.msgs.map(function (m, mi) {
         var x = '<div class="aim ' + (m.role === 'user' ? 'usr' : 'bot') + '">' + esc(m.text) + '</div>';
         if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('') + (mi === lastP && !AIW.busy ? '<div class="aimore"><button class="chip" data-act="aimorev" type="button">🔁 Ещё варианты?</button></div>' : '');
@@ -1426,7 +1484,7 @@
     AIW = { mode: 'chat', q: { occ: '', who: '', color: '', budget: '', text: '' }, res: null, msgs: [], busy: false, order: null, err: '', sent: false, saved: false, resumed: false };
     var sv = aiSaved(); if (sv) { AIW.msgs = sv.msgs; AIW.resumed = true; AIW.saved = true; }
     var el = document.createElement('div'); el.className = 'aiw';
-    el.innerHTML = '<div class="aihd"><b>👩🏻‍🎨 Илона • ИИ-декоратор</b><button class="chip" data-act="aireset" type="button">🗑️ Новый диалог</button><button class="chip" data-act="aiclose" aria-label="Закрыть" type="button">✕ Закрыть</button></div><div class="aicap">💾 Чат хранится на вашем телефоне не более 60 суток</div><div class="aiin"></div>';
+    el.innerHTML = '<div class="aihd"><b>👩🏻‍🎨 ИИлона • ИИ-декоратор</b><button class="chip" data-act="aireset" type="button">🗑️ Новый диалог</button><button class="chip" data-act="aiclose" aria-label="Закрыть" type="button">✕ Закрыть</button></div><div class="aicap">💾 Чат хранится на вашем телефоне не более 60 суток</div><div class="aiin"></div>';
     document.body.appendChild(el); document.body.classList.add('noscr'); aiDraw();
     api('ai_hints', {}, true).then(function (r) { if (AIW && r && r.top) { AIW.top = r.top; var cb = document.querySelector('.aichipbar'); if (cb) cb.outerHTML = aiBodyHTML().split('</div><div class="aibody"')[0] + '</div>'; } }, function () {});
     el.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'ai-in') { document.body.classList.add('aikb'); aiKb(); setTimeout(function () { var bd = el.querySelector('.aibody'); if (bd) bd.scrollTop = bd.scrollHeight; }, 250); } });
@@ -1467,7 +1525,7 @@
     });
     document.body.appendChild(el);
   }
-  /* v2.2.12: мягкая подсказка Илоны в углу — если каталог листают дольше 25 секунд и ничего не выбрано */
+  /* v2.2.12: мягкая подсказка ИИлоны в углу — если каталог листают дольше 25 секунд и ничего не выбрано */
   var IH = { t0: Date.now(), chosen: false, shown: false, timer: null };
   function ilonaHintStart() {
     if (IH.timer) return;
@@ -1477,7 +1535,7 @@
       if (S.tab !== 'home' || document.querySelector('.aiw,.det,.lb,.ilh') || Date.now() - IH.t0 < 25000) return;
       IH.shown = true; ls('ihint', localDay());
       var el = document.createElement('div'); el.className = 'ilh';
-      el.innerHTML = '<button class="ilx" data-act="ilx" type="button" aria-label="Закрыть">✕</button><b>👩🏻‍🎨 Илона</b><span>Не можете выбрать? Подскажу сочетание цветов и фактур — это бесплатно.</span><button class="btn pri" data-act="ilask" type="button">Спросить Илону</button>';
+      el.innerHTML = '<button class="ilx" data-act="ilx" type="button" aria-label="Закрыть">✕</button><b>👩🏻‍🎨 ИИлона</b><span>Не можете выбрать? Подскажу сочетание цветов и фактур и подберу готовый набор!</span><button class="btn pri" data-act="ilask" type="button">Спросить ИИлону</button>';
       document.body.appendChild(el);
     }, 4000);
   }
@@ -1488,7 +1546,7 @@
     if (aiMoreIntent(t)) { AIW.msgs.push({ role: 'user', text: t.slice(0, 300) }); aiMoreVariants(); return aiDraw(); }
     aiStat(t); aiAsk(t, t, function () { aiLocalAnswer(t); });
   }
-  function aiAsk(shown, send, fb, skipPush) {   // живой диалог через шлюз; shown — что видит гость, send — что уходит Илоне; при сбое — локальный подбор
+  function aiAsk(shown, send, fb, skipPush) {   // живой диалог через шлюз; shown — что видит гость, send — что уходит ИИлоне; при сбое — локальный подбор
     if (!skipPush) AIW.msgs.push({ role: 'user', text: shown.slice(0, 300) });
     AIW.busy = true; AIW.err = ''; aiDraw();
     var done = false, tm = null, plain = send === shown;
@@ -1523,7 +1581,7 @@
     if (act === 'aichip') { var cid = t.getAttribute('data-c'); return cid ? aiChipClick(cid) : aiChipRun(t.getAttribute('data-t')); }
     if (act === 'aiq') { var k = t.getAttribute('data-k'); AIW.q[k] = AIW.q[k] === id ? '' : id; return aiDraw(); }
     if (act === 'aifind') { AIW.res = aiQuick(AIW.q); AIW.shown = (AIW.res || []).map(function (p) { return p.id; }); aiDraw(); setTimeout(function () { var r = document.getElementById('ai-res'); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); return; }
-    if (act === 'aiadd') { S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); var ot = t.getAttribute('data-ot') || t.textContent; t.setAttribute('data-ot', ot); t.textContent = '✅ В корзине'; t.classList.add('ok'); setTimeout(function () { t.textContent = ot; t.classList.remove('ok'); }, 2000); return; }
+    if (act === 'aiadd') { S.cart[id] = Math.min(99, (S.cart[id] || 0) + 1); save(); updNav(); var ot = t.getAttribute('data-ot') || t.textContent; t.setAttribute('data-ot', ot); t.textContent = '✅ Добавлено в корзину'; t.classList.add('ok'); setTimeout(function () { t.textContent = ot; t.classList.remove('ok'); }, 2000); return; }
     if (act === 'aiview') { openDetail(prod(id)); return; }
     if (act === 'pvclose') { var pv = document.querySelector('.pvw'); if (pv) pv.remove(); return; }
     if (act === 'aimore') { aiMore(); aiDraw(); setTimeout(function () { var r = document.getElementById('ai-res'); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); return; }
@@ -1539,6 +1597,23 @@
   }
   function lockWatch() {   // v2.2.12: пока открыто окно (карточка, лупа, фильтр, чат) — фон под ним не прокручивается
     try { var f = function () { document.body.classList.toggle('mlock', !!document.querySelector('.det,.lb,.fpanel,.aiw,.ilh.open')); }; new MutationObserver(f).observe(document.body, { childList: true }); } catch (e) {}
+  }
+  /* ---------- v2.2.15: локальный авто-вход из Единого Пульта (только localhost / 127.0.0.1; на боевом сайте молча выходит) ---------- */
+  function localAutoLogin() {
+    try {
+      var m = /[?&]autologin=([A-Za-z0-9_\-]{8,80})/.exec(location.search); if (!m) return;
+      var tok = m[1], pm = /[?&]pult=(\d{2,5})(?:&|$)/.exec(location.search);
+      try { var u = new URL(location.href); u.searchParams.delete('autologin'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) {}   // токен стирается из адреса сразу
+      var h = location.hostname;
+      if (location.protocol !== 'http:' || (h !== 'localhost' && h !== '127.0.0.1') || !pm) return;
+      window.__SHAR_AUTO = true;
+      fetch('http://127.0.0.1:' + pm[1] + '/__autologin_take?tok=' + encodeURIComponent(tok), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok || !j.pw) { window.__SHAR_AUTO = false; return; }
+        var go = function () { if (window.SHARADM && window.SHARADM.autoLogin) window.SHARADM.autoLogin(j.pw); j = null; };
+        if (window.SHARADM) return go();
+        var sc = document.createElement('script'); sc.src = 'admin.js?v=' + VER; sc.onload = go; document.head.appendChild(sc);
+      }).catch(function () { window.__SHAR_AUTO = false; });
+    } catch (e) {}
   }
   function boot() {
     lockWatch();
@@ -1557,7 +1632,7 @@
     if (S.shop || S.hl) render(); else $('#app').innerHTML = '<div class="boot">🎈 Загружаем витрину…</div>';
     if (S.sub === 'gallery') { var cg = ls('gallery'); if (cg) S.gal = cg; }
     tryDeep();
-    if (/[?&]admin=1/.test(location.search) || location.hash === '#admin') { try { history.replaceState(null, '', location.pathname); } catch (e) {} setTimeout(openAdmin, 50); }
+    if (/[?&]admin=1/.test(location.search) || location.hash === '#admin') { try { history.replaceState(null, '', location.pathname); } catch (e) {} if (!window.__SHAR_AUTO) setTimeout(openAdmin, 50); }
     fetch('config.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (c) {
       if (c) { applyConfig(c); ls('cfg', c); }
       var day = localDay(); if (ls('visit') !== day && CFG.gateway) { ls('visit', day); track('visit'); }
@@ -1573,5 +1648,6 @@
       seoBase(); ilonaHintStart();
     });
   }
+  localAutoLogin();
   boot();
 })();

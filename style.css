@@ -443,3 +443,73 @@ body.mlock{overflow:hidden}
 #adm .adm-vstack .btn,#adm .adm-vstack .chip{width:100%}
 :root[data-theme=dark] .st-tb th{color:#F8FAFC!important}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .st-tb th{color:#F8FAFC!important}}
+
+/* v2.2.15: кружки «?», компактные кнопки карточки каталога, «🎓 Демо-тренажёр», «📖 Глоссарий» */
+#adm .hq{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px/1 system-ui;vertical-align:middle;padding:0;margin-left:6px;cursor:pointer}
+#adm .hq[aria-expanded="true"]{background:var(--pri);color:#fff;border-color:transparent}
+#adm .hq-b{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:14px;line-height:1.4;color:var(--ink)}
+#adm .hq-b[hidden]{display:none}
+#adm .hq-src{display:none}
+#adm .adm-card .chip,#adm .cg-row .chip{padding:5px 10px;font-size:13px;min-height:34px;line-height:1.1;white-space:nowrap}
+#adm .adm-card .adm-row,#adm .cg-row.adm-row{gap:5px;margin:6px 0}
+#adm [data-a="set"].chip,#adm [data-a="cedit"].chip{min-width:max-content;flex:0 0 auto}
+#adm .dm-note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0 10px;font-size:14px}
+#adm .dm-sc{display:block;width:100%;text-align:left;margin:6px 0}
+#adm .dm-step{font-weight:700;margin:6px 0 2px}
+#adm .dm-txt{font-size:16px;line-height:1.4;margin:4px 0 8px}
+#adm .dm-scr{border:2px solid var(--line);border-radius:16px;padding:10px;margin:10px 0;background:var(--card)}
+#adm .dm-st{font-weight:700;font-size:16px}
+#adm .dm-bs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#adm .dm-b{min-height:36px;padding:6px 10px;font-size:13px;text-align:left}
+#adm .dm-b.dm-sel{outline:2px solid var(--ink);outline-offset:1px}
+#adm .dm-b.dm-hl{outline:3px solid #e8408a;outline-offset:2px;box-shadow:0 0 0 6px rgba(232,64,138,.22);animation:dmp 1.4s ease-in-out infinite}
+@keyframes dmp{50%{box-shadow:0 0 0 10px rgba(232,64,138,.05)}}
+#adm .dm-blk{margin:8px 0}#adm .dm-blk p{margin:2px 0 0;line-height:1.4}
+#adm .dm-box{margin:8px 0}#adm .dm-v{font-weight:700;margin:8px 0}#adm .dm-bad{color:var(--red,#c0392b)}
+#adm .dm-ol{margin:4px 0 10px 22px;padding:0}#adm .dm-ol li{margin:3px 0}
+/* v2.2.15: чёткая мягкая подсветка всей активной вкладки нижнего меню */
+.nav button.on{background:var(--pri-soft,rgba(232,64,138,.14));border-radius:14px;box-shadow:inset 0 0 0 1.5px rgba(232,64,138,.35)}
+.nav button.on b{transform:scale(1.08)}
+#adm .adm-ttlbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#adm .adm-ttlbar .ttlb{white-space:nowrap;margin-left:auto}
+
+/* v2.2.16: видеообзор набора */
+.vrow{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.vrow .btn.vid,.vrow .btn.vlive{width:100%;text-align:center;font-weight:700}
+.vbox{border-radius:14px;overflow:hidden;background:#000}
+.vbox[hidden]{display:none}
+.vplayer{display:block;width:100%;max-height:70vh;background:#000}
+.vload{padding:16px;text-align:center;color:#fff;background:#222;border-radius:14px}
+/* v2.2.16: видео в Админке — резак и плитка видео на складе */
+#adm .vt-video{display:block;width:100%;max-height:45vh;background:#000;border-radius:12px;margin:8px 0}
+#adm .vt-cnt{font-weight:700;padding:10px 12px;border-radius:12px;margin:10px 0;background:var(--card);border:2px solid var(--line)}
+#adm .vt-ok{border-color:#2e9e5b;color:#1f7a43;background:rgba(46,158,91,.12)}
+#adm .vt-bad{border-color:#c0392b;color:#b02a1c;background:rgba(192,57,43,.12)}
+#adm input[type=range]{width:100%}
+#adm .adm-vt{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;aspect-ratio:1;border-radius:12px;background:#222;color:#fff;font-weight:700;font-size:13px;line-height:1.3}
+
+/* v2.2.17: квадратные кнопки карточки набора — строго в одну линию и одной высоты */
+.row{align-items:center}.row>.btn.fav.ico,.row>.shr,.rbtn .btn.fav,.rbtn .shr{align-self:center;height:44px;min-height:44px;width:44px;min-width:44px;margin:0;padding:0;box-sizing:border-box;flex:0 0 44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;line-height:1;vertical-align:middle}
+.rbtn{align-items:center;grid-template-columns:1.3fr 1fr 44px 44px}.rbtn .shr{width:44px;justify-self:center}.rbtn .btn.fav{justify-self:center}
+/* v2.2.17: термины глоссария в Админке */
+#adm .gt{border-bottom:1px dotted var(--pri);cursor:pointer;text-decoration:none}
+#adm #gt-pop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+#adm #gt-pop .gt-in{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;box-sizing:border-box;display:grid;gap:8px}
+#adm #gt-pop p{margin:0}
+#adm #gt-ret{position:fixed;left:0;right:0;bottom:12px;z-index:70;display:flex;justify-content:center;padding:0 16px}
+#adm #gt-ret .btn{width:auto;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#adm .dm-free{background:#e8f4ff;border-radius:10px;padding:8px 10px;margin:6px 0}
+
+/* v2.3.0: читаемость в тёмной теме */
+.ilh{background:var(--card,#fff);color:var(--ink,#222)}
+.ilh b,.ilh span{color:var(--ink,#222)}
+:root[data-theme=dark] .ilh{background:#241c30;color:#f6eef8}
+:root[data-theme=dark] .ilh b,:root[data-theme=dark] .ilh span{color:#f6eef8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ilh{background:#241c30;color:#f6eef8}:root:not([data-theme=light]) .ilh b,:root:not([data-theme=light]) .ilh span{color:#f6eef8}}
+#adm .dm-free{background:#e8f4ff;color:#14202e}
+:root[data-theme=dark] #adm .dm-free{background:#1e2a3c;color:#eaf2ff;border:1px solid #3b5170}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #adm .dm-free{background:#1e2a3c;color:#eaf2ff;border:1px solid #3b5170}}
+#adm .adm-blink{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+
+/* v2.3.1 */
+#adm .adm-dr-h{display:flex;align-items:center;gap:8px}#adm .adm-dr-h b{flex:1}#adm .adm-left{white-space:nowrap}

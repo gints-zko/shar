@@ -1,4 +1,4 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.2.14 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.3.1 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль администратора здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -9,16 +9,16 @@
   function $(s, r) { return (r || root).querySelector(s); }
   var SESS_MS = 12 * 3600 * 1000;
   function sload() { var v = H.ls('adm_sess'); if (v && v.t && v.exp > Date.now()) return v; if (v) H.ls('adm_sess', null); return null; }
-  function ttlGet() { var v = H.ls('adm_ttl'); return (v === 0 || v === 12 || v === 168 || v === 720) ? v : 720; }   // часы; по умолчанию месяц
-  function ssave(t, exp) { var h = ttlGet(); H.ls('is_admin_device', 1); if (h === 0) { H.ls('adm_sess', null); return; } H.ls('adm_sess', { t: t, exp: Date.now() + h * 3600 * 1000 }); }   // с этого устройства статистика больше не считается
+  function ttlGet() { var v = H.ls('adm_ttl'); return (v === 12 || v === 168 || v === 720) ? v : 720; }   // v2.3.0: по умолчанию 30 суток, «без запоминания» больше нет   // часы; по умолчанию месяц
+  function ssave(t, exp) { var h = ttlGet(); H.ls('is_admin_device', 1); H.ls('adm_sess', { t: t, exp: Date.now() + h * 3600 * 1000 }); }   // с этого устройства статистика больше не считается
   function rnd() {
     var cs = 'abcdefghijklmnopqrstuvwxyz0123456789', a = '', i, u;
     try { u = new Uint8Array(12); window.crypto.getRandomValues(u); for (i = 0; i < 12; i++) a += cs.charAt(u[i] % 36); } catch (e) { a = ''; for (i = 0; i < 12; i++) a += cs.charAt(Math.floor(Math.random() * 36)); }
     return a;
   }
   function pwField(id, ph) { return '<div class="pwrow"><input id="' + id + '" type="password" autocomplete="off" autocapitalize="off" placeholder="' + esc(ph || 'Пароль') + '"><button type="button" class="eye" data-a="eye" data-for="' + id + '" aria-label="Показать пароль">👁️</button></div>'; }
-  function lock(b, txt) { if (b) { b.disabled = true; b.setAttribute('data-t', b.textContent); b.textContent = txt || '⏳ Сохраняем...'; } }
-  function unlock(b) { if (b && b.isConnected) { b.disabled = false; if (b.getAttribute('data-t')) b.textContent = b.getAttribute('data-t'); } }
+  function lock(b, txt) { if (b) { b.disabled = true; b.setAttribute('data-lk', b.textContent); b.textContent = txt || '⏳ Сохраняем...'; } }
+  function unlock(b) { if (b && b.isConnected) { b.disabled = false; if (b.getAttribute('data-lk')) b.textContent = b.getAttribute('data-lk'); } }
   function call(action, data) {
     return H.api(action, Object.assign({ t: A && A.t }, data || {})).catch(function (e) {
       if (e && e.code === 'adm_auth') { drop(); toast('Сессия закончилась — войдите снова.'); setTimeout(open, 400); }
@@ -41,12 +41,49 @@
   function drop() { S.admT = ''; DRW = false; H.ls('adm_sess', null); A = null; if (root) { root.remove(); root = null; document.body.style.overflow = ''; } }
 
   /* ---------- оболочка ---------- */
-  function hintify() {   // v2.2.6: длинные описания под заголовком раздела — за значком «?»
-    var m = $('.adm-main'); if (!m || m.getAttribute('data-hq') === '1') return;
-    var h2 = m.querySelector(':scope > h2'); if (!h2) return;
-    var p = null, kids = m.children; for (var i = 0; i < Math.min(kids.length, 4); i++) { if (kids[i].tagName === 'P' && kids[i].classList.contains('muted')) { p = kids[i]; break; } }
-    if (!p || p.textContent.length < 70 || /Загружаю/.test(p.textContent)) return;
-    m.setAttribute('data-hq', '1'); p.classList.add('adm-hintp'); h2.insertAdjacentHTML('beforeend', ' <button class="adm-hq" data-a="hq" type="button" aria-label="Подсказка">?</button>');
+  /* ---------- v2.2.15: кружки справки «?» у каждого заголовка раздела и подраздела ---------- */
+  var HQ = {
+    floors: 'Здесь витрина «Миллиона шаров» по этажам: суперплитки (например, «Дни рождения» или «Фотозоны»), внутри — подкатегории и наборы шаров и композиций. Нажмите плитку, чтобы поменять фото и название или войти внутрь.',
+    catalog: 'Список уже опубликованных наборов и композиций. Отсюда можно найти набор по номеру, поправить карточку или убрать набор навсегда.',
+    ready: 'Два блока витрины: «⚡ Успей забрать» (шары уже надуты и ждут покупателя со скидкой) и «🎈 В наличии в студии». Здесь вы включаете блоки и правите их карточки.',
+    stash: 'Склад фото и видео: сюда попадают снимки и видео (до 19,9 МБ) из закрытого канала. Выберите фото и соберите из них карточку набора или композиции.',
+    stock: 'Книга учёта — остатки шаров, цифр, фольги, грузиков и упаковки. Нули и маячки 🔔 подсказывают, что пора докупить, а наборы без нужных шаров прячутся с витрины сами.',
+    crm: 'Заявки и заказы покупателей, клиенты с праздниками (дни рождения, юбилеи — чтобы вовремя напомнить и предложить допродажу), календарь доставок, прибыль и расходы.',
+    astats: 'Короткая статистика магазина: сколько зашло покупателей, какие наборы смотрят и заказывают чаще всего (ТОП-5).',
+    filters: 'Фильтр витрины — кнопки «кому», «повод», «цвет» и другие метки. Покупатели с их помощью быстро находят нужные шары и композиции.',
+    options: 'Дополнительные опции к наборам: гелий Hi-Float, грузики, открытка, доставка к точному времени. Это ваши допродажи — покупатель отмечает их при заказе.',
+    texts: 'Тексты витрины и памятки: приветствие, условия доставки, уход за шарами. Что напишете здесь, то увидят покупатели.',
+    seo: 'SEO — чтобы витрину находили в поиске: описание и подпись к фото для каждого набора, карта сайта и ключевые слова под тему праздника.',
+    aiset: 'ИИлона — виртуальный декоратор. Здесь вы включаете её на витрине, задаёте разрешения и запреты, правила и проверяете, как она отвечает покупателям.',
+    agame: 'Мини-игра «Счастливые карточки» для покупателей: вы выбираете призы и шансы выигрыша — скидки и подарки к заказу.',
+    anews: 'Что появилось в Админке в каждой версии. Новости для покупателей живут отдельно — на витрине в «☰ Ещё → ✨ Что нового».',
+    demo: 'Демо-тренажёр: безопасная копия Админки. Нажимайте кнопки, читайте, что они делают, — в магазине при этом ничего не меняется.',
+    gloss: 'Глоссарий: все кнопки Админки простым языком — что это, что откроется и чем закончится. Можно скачать как инструкцию.'
+  };
+  var HQ2 = {
+    floors: 'Раздел внутри выбранной плитки: здесь наборы шаров и композиций этого этажа.',
+    stock: 'Подраздел Книги учёта: остатки и цены материалов для шаров.',
+    crm: 'Подраздел заказов и клиентов: отметьте статус заявки, дату праздника или расходы.',
+    aiset: 'Подраздел настроек ИИлоны: меняйте только то, что понимаете, — проверить можно кнопкой «🧪 Проверить».',
+    seo: 'Подраздел SEO: готовые тексты для поиска и карты сайта.'
+  };
+  function hqText(h) {
+    var nx = h.nextElementSibling, v = (A && A.view) || '';
+    if (nx && nx.tagName === 'P' && nx.classList.contains('muted') && nx.textContent.length >= 70 && !/Загружаю/.test(nx.textContent)) { nx.classList.add('hq-src'); return nx.textContent; }
+    return h.tagName === 'H2' ? (HQ[v] || 'Этот раздел Админки «Миллиона шаров». Нажмите «🎓 Демо-тренажёр» в меню, чтобы безопасно потренироваться.') : (HQ2[v] || 'Подраздел: кнопки внутри меняют только то, что описано в заголовке.');
+  }
+  var HQ_BUSY = false;
+  function addHints() {
+    var m = root && $('.adm-main'); if (!m || HQ_BUSY) return; HQ_BUSY = true;
+    try {
+      Array.prototype.forEach.call(m.querySelectorAll('h2,h3'), function (h) {
+        if (h.querySelector('.hq') || h.closest('.dm-wrap') || /Загружаю|Вхожу/.test(h.textContent)) return;
+        var txt = hqText(h);
+        h.insertAdjacentHTML('beforeend', ' <button class="hq" data-a="hq" type="button" aria-expanded="false" aria-label="Подсказка">?</button>');
+        h.insertAdjacentHTML('afterend', '<div class="hq-b" hidden>' + esc(txt) + '</div>');
+      });
+    } catch (e) {}
+    HQ_BUSY = false;
   }
   function shell() {
     if (root) return;
@@ -54,7 +91,7 @@
     root.innerHTML = '<div class="adm-in"><div class="adm-top"></div><div class="adm-back"></div><div class="adm-ban"></div><div class="adm-main"></div></div><div class="adm-dim" data-a="drclose"></div><aside class="adm-drawer" aria-label="Меню админа"></aside><div class="adm-modal"></div><div class="adm-toast"></div>';
     document.body.appendChild(root); document.body.style.overflow = 'hidden';
     swipeInit(); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
-    var mm = $('.adm-main'); if (mm && window.MutationObserver) new MutationObserver(function () { if (mm.getAttribute('data-hq') === '1' && !mm.querySelector('.adm-hq')) mm.removeAttribute('data-hq'); hintify(); }).observe(mm, { childList: true });
+    var mm = $('.adm-main'); if (mm && window.MutationObserver) new MutationObserver(function () { addHints(); termify(); }).observe(mm, { childList: true, subtree: true });   // подсказки появляются и на асинхронных экранах
   }
   function modal(html) { var m = $('.adm-modal'); m.innerHTML = '<div class="adm-sheet"><button class="chip adm-mback" data-a="mclose" type="button">← Назад</button>' + html + '</div>'; m.className = 'adm-modal on'; m.scrollTop = 0; H.hydrate(); }
   function closeModal() { var m = $('.adm-modal'); m.className = 'adm-modal'; m.innerHTML = ''; }
@@ -63,7 +100,7 @@
   function open() {
     shell();
     var sv = sload(), tk = (sv && sv.t) || S.admT;
-    if (tk) { A = { t: tk, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null }; S.admT = tk; return refresh().catch(loginUI); }
+    if (tk) { A = { t: tk, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null }; S.admT = tk; return refresh().catch(blink); }
     loginUI();
   }
   function loginUI() {
@@ -77,9 +114,20 @@
     b.disabled = true; er.textContent = '';
     H.api('adm_login', { pw: pw, ttl: ttlGet() }).then(function (r) {
       S.admT = r.token; ssave(r.token, r.expiresAt); A = { t: r.token, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null };
-      closeModal(); return refresh();
+      closeModal(); return refresh().catch(blink);
     }).catch(function (e) { b.disabled = false; er.textContent = msg(e); var i = $('#adm-pw'); if (i) { i.value = ''; } });
   }
+  /* v2.3.0: сбой связи или шлюза НИКОГДА не выбрасывает на экран пароля. Только «Связь моргнула — нажмите Повторить». На пароль ведёт лишь настоящий отказ сессии (adm_auth). */
+  function blink(e) {
+    if (e && e.code === 'adm_auth') return;
+    if (!A) return; shell(); setDrawer(false); closeModal();
+    if (A.shop) { toast('Связь моргнула — нажмите Повторить', 5000); var bn = $('.adm-ban'); if (bn) bn.innerHTML = '<div class="adm-blink">📡 Связь моргнула. Вы в Админке, ничего не потеряно. <button class="chip" data-a="retry" type="button">🔄 Повторить</button></div>'; return; }
+    $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; $('.adm-ban').innerHTML = '';
+    $('.adm-main').innerHTML = '<div class="adm-blink"><h3>📡 Связь моргнула</h3><p class="muted">Вы по-прежнему в Админке, вход не сброшен. Нажмите «Повторить».</p><button class="btn pri" data-a="retry" type="button">🔄 Повторить</button></div>';
+  }
+  function retry() { if (!A) return; var bn = $('.adm-ban'); if (bn) bn.innerHTML = ''; return refresh().catch(blink); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && A && !A.shop) retry(); });
+  window.addEventListener('online', function () { if (A && !A.shop) retry(); });
   function refresh() {
     return baseLoad().then(function () { draw(); badgesLoad(); });
   }
@@ -103,34 +151,36 @@
   function draw() {
     if (!root || !A || !A.shop) return;
     var dirty = A.dirty > 0;
-    $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><span class="adm-bdg ttlb adm-hdb" title="Остаток срока авто-входа">' + ttlLabel(ttlGet()) + '</span><button class="chip" data-a="exit">✕ Закрыть</button></div>';
-    $('.adm-back').innerHTML = '<div class="adm-crumbs">' + '<button class="chip" data-a="' + (A.view !== 'floors' ? 'floors' : 'exit') + '">← К витрине</button>' + '<span class="adm-live"><button class="chip" data-a="lvref" type="button">🔄 Обновить</button><span id="lv-s" class="lv">…</span></span></div>';
+    $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><button class="chip" data-a="exit">✕ Закрыть</button></div>';
+    $('.adm-back').innerHTML = '<div class="adm-crumbs">' + '<button class="chip" data-a="home" type="button">🏠 На главную админки</button>' + '<span class="adm-live"><button class="chip" data-a="lvref" type="button">🔄 Обновить</button><span id="lv-s" class="lv">…</span></span></div>';
     liveSet(A.lvOk !== false, A.lvTxt || '');
     drawDrawer();
     drawBanner();
-    if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else if (A.view === 'filters') drawFilters(); else if (A.view === 'options') drawOptions(); else if (A.view === 'texts') drawTexts(); else if (A.view === 'stash') drawStash(); else if (A.view === 'crm') drawCrm(); else if (A.view === 'ready') drawReady(); else if (A.view === 'aiset') drawAiSet(); else if (A.view === 'seo') drawSeo(); else drawFloors();
+    if (A.view === 'demo') drawDemo(); else if (A.view === 'gloss') drawGloss(); else if (A.view === 'stock') drawStock(); else if (A.view === 'astats') drawAStats(); else if (A.view === 'agame') drawAGame(); else if (A.view === 'anews') drawANews(); else if (A.view === 'catalog') drawCatalog(); else if (A.view === 'filters') drawFilters(); else if (A.view === 'options') drawOptions(); else if (A.view === 'texts') drawTexts(); else if (A.view === 'stash') drawStash(); else if (A.view === 'crm') drawCrm(); else if (A.view === 'ready') drawReady(); else if (A.view === 'aiset') drawAiSet(); else if (A.view === 'seo') drawSeo(); else drawFloors();
     H.hydrate();
   }
 
   /* ---------- левая шторка «☰ Меню админа» ---------- */
   var DRW = false;
   function setDrawer(on) { DRW = !!on; if (!root) return; root.classList.toggle('adm-dr-on', DRW); var d = $('.adm-drawer'); if (d) d.setAttribute('aria-hidden', DRW ? 'false' : 'true'); }
+  function leftLabel() { var v = H.ls('adm_sess'), ms = v && v.exp ? v.exp - Date.now() : 0; if (ms <= 0) return '⏳ : 0'; var d = Math.ceil(ms / 86400000); if (ms >= 86400000) return '⏳ : ' + d + ' дн.'; var h = Math.ceil(ms / 3600000); return '⏳ : ' + (h >= 1 ? h + ' ч' : Math.max(1, Math.ceil(ms / 60000)) + ' мин'); }
   function ttlLabel(h) { return h === 0 ? 'выкл.' : h === 12 ? '12 ч' : h === 168 ? '7 дн.' : '30 дн.'; }
   function ttlBox() {
     var cur = A.ttlSel === undefined ? ttlGet() : A.ttlSel, open = !!A.ttlOpen;
     return '<button class="btn adm-dr-it adm-ttlbar' + (open ? ' on' : '') + '" data-a="ttlbox" type="button" aria-expanded="' + open + '">👑 Мой авто-вход (Администратор)<span class="adm-bdg ttlb">' + ttlLabel(ttlGet()) + '</span></button>' +
-      (open ? '<div class="adm-ttl">' + [[0, 'Без запоминания'], [12, '12 часов'], [168, 'Неделя (7 дней)'], [720, 'Месяц (30 дней)']].map(function (o) { return '<button class="chip' + (cur === o[0] ? ' on' : '') + '" data-a="ttlset" data-h="' + o[0] + '" type="button">' + o[1] + '</button>'; }).join('') + '<button class="btn" data-a="ttlsave" type="button">💾 Сохранить мой срок</button><small class="muted">«✕ Закрыть» только сворачивает админку, сессия остаётся. Полный выход — «🚪 Выйти».</small></div>' : '');
+      (open ? '<div class="adm-ttl">' + [[12, '12 часов'], [168, 'Неделя (7 дней)'], [720, 'Месяц (30 дней)']].map(function (o) { return '<button class="chip' + (cur === o[0] ? ' on' : '') + '" data-a="ttlset" data-h="' + o[0] + '" type="button">' + o[1] + '</button>'; }).join('') + '<button class="btn" data-a="ttlsave" type="button">💾 Сохранить мой срок</button><small class="muted">«✕ Закрыть» только сворачивает админку, сессия остаётся. Полный выход — «🚪 Выйти».</small></div>' : '');
   }
   function drawDrawer() {
     var dirty = A.dirty > 0, v = A.view;
     function it(k, ico) { return '<button class="btn adm-dr-it' + (v === k ? ' on' : '') + '" data-a="' + k + '">' + ico + bdgFor(k) + '</button>'; }
-    $('.adm-drawer').innerHTML = '<div class="adm-dr-h"><b>☰ Меню админа</b><button class="chip" data-a="drclose" aria-label="Закрыть меню">✕</button></div>' +
+    $('.adm-drawer').innerHTML = '<div class="adm-dr-h"><b>☰ Меню админа</b><span class="adm-bdg ttlb adm-left" title="Сколько осталось до конца сессии">' + leftLabel() + '</span><button class="chip" data-a="drclose" aria-label="Закрыть меню">✕</button></div>' +
       (dirty ? '<button class="adm-dr-st dirty" data-a="dirtyq" type="button">⏳ Есть неопубликованные правки (' + A.dirty + ')</button>' : '<div class="adm-dr-st">✅ Всё опубликовано</div>') +
       '<button class="btn pri' + (dirty ? '' : ' soft') + '" data-a="publish">🚀 Опубликовать изменения</button>' +
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
-      it('catalog', '🛍️ Управление каталогом') + it('ready', '⚡ Готовые наборы на витрине') + it('stash', '🖼️ Склад фото / Заготовки') + it('stock', '📒 Книга учёта') + it('crm', '📋 Заказы • CRM и Финансы') + it('astats', '📊 Статистика') +
+      it('catalog', '🛍️ Управление каталогом') + it('ready', '⚡ Готовые наборы на витрине') + it('stash', '🖼️ Склад фото и видео') + it('stock', '📒 Книга учёта') + it('crm', '📋 Заказы • CRM и Финансы') + it('astats', '📊 Статистика') +
       '<button class="btn adm-dr-it adm-ttlbar' + (A.setOpen ? ' on' : '') + '" data-a="setbox" type="button" aria-expanded="' + !!A.setOpen + '">⚙️ Настройки сайта и доп. модули<span class="adm-bdg ttlb">' + (A.setOpen ? '▲' : '▼') + '</span></button>' +
-      (A.setOpen ? '<div class="adm-setin">' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('seo', '🚀 SEO и Продвижение') + it('aiset', '🤖 Настройка ИИ (Илона)') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
+      (A.setOpen ? '<div class="adm-setin"><button class="btn adm-dr-it gt-tog" data-a="gtog" type="button">' + gtLabel() + '</button>' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('seo', '🚀 SEO и Продвижение') + it('aiset', '🤖 Настройка ИИ (ИИлона)') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
+      '<div class="adm-dr-sec">🎓 Обучение</div>' + it('demo', '🎓 Демо-тренажёр (Обучение)') + it('gloss', '📖 Глоссарий и сценарии') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
   }
@@ -236,10 +286,11 @@
 
   /* ---------- редактор набора ---------- */
   function ensureStock() { return A.stock ? Promise.resolve() : call('adm_stock').then(function (r) { A.stock = r.items; A.stAsm = r.asmDef || 0; A.stCols = r.cols || []; A.stockUse = r.use || {}; A.bookDone = r.done; A.bookTotal = r.total; }); }
-  function setEditor(id, isNew, pre) {
+  function setEditor(id, isNew, pre, preVid) {
     var p = id ? A.shop.products.filter(function (x) { return x.id === id; })[0] : null;
-    A.ed = { kind: 'set', nid: rnd(), id: id || '', category: p ? p.category : cur(), photos: p ? p.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid || '' }; }) : [], colors: p ? p.colors.slice() : [], parts: p ? p.parts.slice() : [], hidden: p ? !!p.hidden : false, hit: p ? !!p.hit : false, p: p, up: 0, filt: p && p.filt ? JSON.parse(JSON.stringify(p.filt)) : {}, opts: p ? String(p.opts || '') : '' };
+    A.ed = { kind: 'set', nid: rnd(), id: id || '', category: p ? p.category : cur(), photos: p ? p.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid || '' }; }) : [], colors: p ? p.colors.slice() : [], parts: p ? p.parts.slice() : [], hidden: p ? !!p.hidden : false, hit: p ? !!p.hit : false, p: p, up: 0, filt: p && p.filt ? JSON.parse(JSON.stringify(p.filt)) : {}, opts: p ? String(p.opts || '') : '', video: p ? String(p.video || '') : '', vlink: p ? String(p.vlink || '') : '', vup: '' };
     if (pre && pre.length) A.ed.photos = pre;
+    if (preVid) A.ed.video = preVid;
     ensureStock().then(function () { setForm(); }, function (e) { toast(msg(e)); });
   }
   function qtyOf(id) { var r = (A.stock || []).filter(function (x) { return x[0] === id; })[0]; return r ? r : null; }
@@ -261,6 +312,8 @@
     var e = A.ed, p = e.p;
     modal('<h2>' + (p ? '✏️ ' + esc(p.title) : '➕ Новый набор') + '</h2>' + (p ? '' : '<p class="muted">Название присвоится само: «Набор №' + A.nextSet + '». Номера идут только вперёд.</p>') +
       '<label>Фото (с телефона)</label><div id="ed-photos"></div><label class="btn" for="adm-file">📷 Добавить фото</label><input id="adm-file" type="file" accept="image/*" multiple hidden>' +
+      '<label>🎬 Видеообзор набора</label><div id="ed-video"></div><button class="btn" data-a="vidup" type="button">🎬 Загрузить видео с телефона (до 19,9 МБ)</button><input id="adm-vfile" type="file" accept="video/*" hidden><button class="chip" data-a="vidstash" type="button">🎞️ Взять видео со склада</button>' +
+      '<label>🎬 Ссылка на видео (Reels / TikTok / Shorts)</label><input id="ed-vlink" data-a="vlink" type="url" inputmode="url" maxlength="300" placeholder="https://www.instagram.com/reel/…" value="' + esc(e.vlink || '') + '">' +
       '<label>Описание</label><textarea id="ed-desc" placeholder="Коротко: повод, размер, что получит покупатель">' + esc(p ? p.description : '') + '</textarea>' +
       '<label>Состав (каждая позиция с новой строки)</label><textarea id="ed-comp" placeholder="Шары латексные — 30 шт.\nФольгированная цифра — 1 шт.\nГелий, доставка и монтаж">' + esc(p ? p.compound || '' : '') + '</textarea>' +
       '<div class="adm-two"><div><label>Цена, ₸</label><input id="ed-base" type="number" inputmode="numeric" min="0" value="' + (p ? p.base : '') + '"></div><div><label>Скидка, %</label><input id="ed-disc" type="number" inputmode="numeric" min="0" max="90" value="' + (p ? p.discount : 0) + '"></div></div><div id="ed-final" class="muted"></div>' +
@@ -269,7 +322,7 @@
       '<label>🔗 Штучные позиции из Книги учёта</label><div id="ed-parts" class="chips wrap"></div><input id="ed-pq" type="search" placeholder="Поиск позиции по первым буквам" autocomplete="off"><div id="ed-pres"></div>' +
       '<div class="adm-row"><button class="chip" data-a="svis" id="ed-vis"></button><button class="chip" data-a="shit" id="ed-hit"></button></div>' +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="ssave" id="ed-save">💾 Сохранить</button>' + (p ? '<button class="btn" data-a="sdup" type="button">📋 Дублировать товар</button><button class="btn ai-btn" data-a="aihelp" data-id="' + esc(p.id) + '" type="button">✨ Помощь ИИ</button><button class="btn" data-a="airedo" data-id="' + esc(p.id) + '" type="button">🔄 Переразобрать набор</button>' : '') + '<button class="btn" data-a="mclose">Закрыть</button>');
-    setPhotosDraw(); setColorsDraw(); setFiltDraw(); setOptsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
+    setPhotosDraw(); setVideoDraw(); setColorsDraw(); setFiltDraw(); setOptsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
   }
   function setPhotosDraw() {
     var e = A.ed, el = $('#ed-photos'); if (!el) return;
@@ -312,7 +365,7 @@
     el.innerHTML = res.length ? res.map(function (r) { return '<button class="adm-pr" data-a="padd" data-id="' + esc(r[0]) + '"><span>' + esc(r[1]) + '</span><b class="' + (r[2] === 0 ? 'red' : '') + '">' + r[2] + ' шт</b></button>'; }).join('') : '<p class="muted">Не найдено в Книге учёта.</p>';
   }
   function setPayload(over) {
-    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, colors: e.colors, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit, filt: e.filt, opts: e.opts };
+    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, colors: e.colors, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit, filt: e.filt, opts: e.opts, video: e.video || '', vlink: (($('#ed-vlink') || {}).value !== undefined ? $('#ed-vlink').value : e.vlink || '').trim() };
     return Object.assign(f, over || {});
   }
   function setSave() {
@@ -458,7 +511,7 @@
   }
   function stFinOf(r) { var eff = r[6] === '' || r[6] === undefined ? (+A.stAsm || 0) : +r[6]; return r[5] > 0 ? Math.round(r[5] * (1 + eff / 100)) : ''; }
   function stCalcFields(r) {
-    return [{ id: 'ed-f', num: 1, v: r ? stFinOf(r) : '', label: 'Окончательная цена, ₸ (её видит клиент и берёт Илона). Введите любые два из трёх: Цена · % · Окончательная — третье посчитается' }, { raw: '<div id="ed-mg" class="muted"></div>' }];
+    return [{ id: 'ed-f', num: 1, v: r ? stFinOf(r) : '', label: 'Окончательная цена, ₸ (её видит клиент и берёт ИИлона). Введите любые два из трёх: Цена · % · Окончательная — третье посчитается' }, { raw: '<div id="ed-mg" class="muted"></div>' }];
   }
   function stSaveCell(t) {
     var r = qtyOf(t.getAttribute('data-id')), k = t.getAttribute('data-st'); if (!r) return; var v = t.value.trim().replace(',', '.'), pl = { id: r[0], title: r[1] };
@@ -533,10 +586,15 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для администратора (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.3.1', ['🏠 Вместо «← К витрине» — кнопка «🏠 На главную админки»: из любой глубины ведёт на главный экран. «✕ Закрыть» сворачивает Админку, «🚪 Выйти» завершает сессию.','⏳ В «☰ Меню админа» — бейдж оставшегося срока сессии.','➕ Подсказка «Добавки к набору» стала кнопкой: если опций нет или все выключены, она ведёт прямо в «➕ Дополнительные опции».']],
+    ['v2.3.0', ['🔐 Вход в Админку не сбрасывается: сессия хранится в памяти телефона 30 суток; при сбое связи вместо экрана пароля — «Связь моргнула — нажмите Повторить».','🌙 Исправлена читаемость в тёмной теме: карточка ИИлоны и плашка осмотра окна в тренажёре.','🔤 Подчёркнутых терминов стало 56.','➕ «Добавки к набору» работают по фото самого набора и понятно сообщают, если опций ещё нет.','🎓 Тренажёр: кнопки «← К списку сценариев», «← Предыдущий шаг», «👉 Перейти к следующему шагу →»; сценарий переименован в «Проверить и настроить ИИлону».']],
+    ['v2.2.17', ['🛠️ Кнопки окна «✨ Помощь ИИ» снова работают: «Действие не распознано» больше не появляется.','🔤 Термины глоссария подчёркнуты на экранах Админки: тап — короткое объяснение и переход в «🎓 Демо-тренажёр» или «📖 Глоссарий». Перед переходом всё введённое сохраняется, «← Вернуться к работе» возвращает на то же место.','🔤 Подсветку терминов можно выключить в тренажёре, в глоссарии и в «⚙️ Настройки сайта».','🎓 В тренажёре кнопка «👉 Посмотреть, что откроется внутри» сразу ведёт на следующий шаг сценария; окно свободного осмотра получило свою подсказку.']],
+    ['v2.2.16', ['🎬 Видео-модуль: в форме набора — «🎬 Загрузить видео с телефона (до 19,9 МБ)», «🎞️ Взять видео со склада» и поле «🎬 Ссылка на видео (Reels / TikTok / Shorts)».', '✂️ Встроенный резак: ролик тяжелее 19,9 МБ открывается в окне обрезки с ползунками «Начало — Конец» и живым счётчиком веса (зелёный — подходит, красный — тяжело).', '🖼️ «Склад фото и видео»: видео из закрытого канала до 19,9 МБ попадают на склад с пометкой 🎬, тяжелее — бот отвечает в канал понятным сообщением.', '👩🏻‍🎨 Виртуальный декоратор теперь «ИИлона».']],
+    ['v2.2.15', ['🔐 Локальный авто-вход из Единого Пульта: только на этом компьютере, одноразово, на боевом сайте отключён.', '🎓 «Демо-тренажёр (Обучение)»: пошаговые сценарии («добавить композицию», «поставить маячок остатка», «настроить допродажу», «указать дату праздника», «назначить ИИлону на заказ», «опубликовать правки») и свободный режим.', '📖 «Глоссарий и сценарии»: все кнопки Админки простым языком, можно скачать инструкцию.', '❓ Кружки «?» у каждого заголовка раздела и подраздела.', '🧹 Из шапки убран дублирующий бейдж срока авто-входа (он остался в левом меню); кнопки на карточке каталога стали компактными и не обрезаются.']],
     ['v2.2.14', ['🔘 «Помощь ИИ»: режим учёта склада — настоящие кружки 🔘/⚪, выбор виден всем кнопкам.', '🪪 SEO-паспорт «Кому / Повод» больше не выбрасывает из админки.', '✏️ «Изменить» на каждой карточке набора в «Управлении каталогом».', '🎨 SEO-кнопки друг под другом; светлая шапка Прайса в тёмной теме.']],
-    ['v2.2.13', ['🎨 Меню «Настройки сайта и доп. модули»: кнопки больше не слипаются (отступы 8 px).','📊 Прайс: колонка «Название» снова читается в тёмной и светлой теме.','🏆 Статистика: в ТОП-5 фото, название, цена и клик по строке открывает карточку набора.','👩🏻‍🎨 Илона говорит в женском роде, живее и проще; термины — только если гость заговорил на них первым.','🎛️ В «Настройке ИИ (Илона)» редактор кнопок и чипсов чата: Вкл/Выкл, текст, раздел, «Кому», «Повод», тег, бюджет.','🪪 SEO-паспорт карточки (Кому / Повод), «⚡ Автозаполнить SEO и теги поиска для всех карточек» и строгие анти-конфликты подбора.']],
-    ['v2.2.12', ['👩🏻‍🎨 Илона — виртуальный ИИ-декоратор: фактуры и палитры шаров; в расчётах использует только «Окончательную цену ₸» из Прайса, себестоимости не видит.','📊 Прайс: 4 поля (Себестоимость, Цена, % работы, Окончательная цена), живой расчёт по любым двум значениям и чистая маржа.','✍️ Генератор карточек ИИ: поле «Правки и обязательные детали», чипсы фактур, «🔄 Пересобрать всё заново» и «✨ Переписать только описание».','🖼️ Фото сжимаются в лёгкий WebP прямо в браузере; черновик карточки сохраняется автоматически.','🚀 Новый раздел «SEO и Продвижение»: адрес, график, рейтинг, 2ГИС, коды вебмастеров, UTM-ссылки, sitemap.xml и robots.txt, отзывы по районам, допродажи.','📈 «Статистика» показывает источники переходов (?from=instagram / 2gis / whatsapp).']],
-    ['v2.2.11', ['👤 Везде слово «хозяйка» заменено на «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.']],
+    ['v2.2.13', ['🎨 Меню «Настройки сайта и доп. модули»: кнопки больше не слипаются (отступы 8 px).','📊 Прайс: колонка «Название» снова читается в тёмной и светлой теме.','🏆 Статистика: в ТОП-5 фото, название, цена и клик по строке открывает карточку набора.','👩🏻‍🎨 ИИлона говорит в женском роде, живее и проще; термины — только если гость заговорил на них первым.','🎛️ В «Настройке ИИ (ИИлона)» редактор кнопок и чипсов чата: Вкл/Выкл, текст, раздел, «Кому», «Повод», тег, бюджет.','🪪 SEO-паспорт карточки (Кому / Повод), «⚡ Автозаполнить SEO и теги поиска для всех карточек» и строгие анти-конфликты подбора.']],
+    ['v2.2.12', ['👩🏻‍🎨 ИИлона — виртуальный ИИ-декоратор: фактуры и палитры шаров; в расчётах использует только «Окончательную цену ₸» из Прайса, себестоимости не видит.','📊 Прайс: 4 поля (Себестоимость, Цена, % работы, Окончательная цена), живой расчёт по любым двум значениям и чистая маржа.','✍️ Генератор карточек ИИ: поле «Правки и обязательные детали», чипсы фактур, «🔄 Пересобрать всё заново» и «✨ Переписать только описание».','🖼️ Фото сжимаются в лёгкий WebP прямо в браузере; черновик карточки сохраняется автоматически.','🚀 Новый раздел «SEO и Продвижение»: адрес, график, рейтинг, 2ГИС, коды вебмастеров, UTM-ссылки, sitemap.xml и robots.txt, отзывы по районам, допродажи.','📈 «Статистика» показывает источники переходов (?from=instagram / 2gis / whatsapp).']],
+    ['v2.2.11', ['👤 Везде вместо прежнего обращения теперь слово «администратор».', '✨ Журнал версий убран с витрины и перенесён в Админку («⚙️ Настройки сайта и доп. модули» → «🛠️ Обновления админки»).', '📒 Книга учёта: контрастные режимы «Список», «Прайс», «Папки» в тёмной и светлой теме; починены «Папки»; в форме позиции — папка и свои колонки.']],
     ['v2.2.10', ['🧠 ИИ: главный движок Gemini 3.5 Flash Lite, тихий резерв — Gemini 4 Hydrogen.', '📒 Книга учёта: три режима «Список», «Прайс», «Папки», компактные кнопки внизу.', '📊 Прайс: себестоимость (видит только администратор), цена, % сборки, свои колонки.', '🤖 ИИ-помощник называет примерную стоимость индивидуального набора по прайсу (без себестоимости).', '🎛️ Совместимость с Единым пультом v1.1.1.']],
     ['v2.2.9', ['🧠 Единый движок ИИ — Google Gemini Flash (Latest); ключ только в «Свойствах скрипта».','🧪 «Тест ИИ»: ожидание до 20 секунд и реальная причина ошибки от шлюза.']],
     ['v2.2.8', ['📒 Книга учёта: понятная кнопка маячка — «🔕 Без маячка» (тёмно-серая с рамкой) и «🔔 Маячок <5» (изумрудная).']],
@@ -583,7 +641,7 @@
       '<div class="box"><b>Сумма заказов: ' + H.money(d.sum) + ' ₸</b><br><span class="muted">❤️ В избранное добавлено: ' + d.favs + '</span><br><span class="muted">📲 Установок приложения на телефон: ' + d.installs + '</span></div>' +
       '<div class="box"><h3>🏆 ТОП-5 наборов</h3>' + (d.top.length ? d.top.map(function (t, i) { return '<button class="adm-top5" data-a="top5open" data-id="' + esc(t.id || '') + '" type="button"><span class="t5p"' + (t.ph ? ' data-fid="' + esc(t.ph) + '"' : '') + '>' + (t.ph ? '' : '🎈') + '</span><span class="t5n"><b>' + (i + 1) + '. ' + esc(t.title) + '<span class="t5c">' + esc(t.id || '') + '</span></b><i>' + (t.price > 0 ? H.money(t.price) + ' ₸' : 'цена по запросу') + ' · ' + t.score + ' б. · кликов: ' + t.clicks + '</i></span></button>'; }).join('') : '<span class="muted">Пока нет данных.</span>') + '</div>' +
       '<div class="box"><h3>🔗 Источники переходов (30 дней)</h3>' + ((r.src || []).length ? r.src.map(function (t) { return '<div class="adm-st"><span class="adm-sn">' + esc({ instagram: '📷 Instagram', '2gis': '🗺️ 2ГИС', whatsapp: '🟢 WhatsApp', google: 'Google', yandex: 'Яндекс', telegram: 'Telegram', tiktok: 'TikTok', other: 'Другое' }[t.src] || t.src) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока пусто: раздайте ссылки с метками из «🚀 SEO и Продвижение».</span>') + '</div>' +
-      '<div class="box"><h3>🤖 Частые запросы к Илоне (30 дней)</h3>' + ((r.aiq || []).length ? r.aiq.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.q) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока нет запросов.</span>') + '</div>' +
+      '<div class="box"><h3>🤖 Частые запросы к ИИлоне (30 дней)</h3>' + ((r.aiq || []).length ? r.aiq.map(function (t, i) { return '<div class="adm-st"><span class="adm-sn">' + (i + 1) + '. ' + esc(t.q) + '</span><b>' + t.n + '</b></div>'; }).join('') : '<span class="muted">Пока нет запросов.</span>') + '</div>' +
       '<p class="muted">' + (r.start ? 'Отсчёт ведётся с ' + esc(r.start) + '.' : 'Отсчёт ведётся с самого начала.') + ' Ваши устройства (где вы входили в режим администратора) в статистику не попадают.</p>' +
       '<button class="btn danger" data-a="asreset">🔄 Начать новый период отсчёта</button>'; H.hydrate();
   }
@@ -670,11 +728,13 @@
     if (t.id === 'st-q') { A.q = t.value; stockList(); }
     else if (t.id === 'cg-q') catList();
     else if (t.id === 'ed-pq') partsSearch();
+    else if (t.id === 'vt-a') vidTrimUpd('a'); else if (t.id === 'vt-b') vidTrimUpd('b');
+    else if (t.id === 'ed-vlink' && A.ed) A.ed.vlink = t.value;
     else if (t.id === 'ed-base' || t.id === 'ed-disc') setFinalDraw();
     else if (t.id === 'ed-emoji' && A.ed && A.ed.kind === 'tile' && !A.ed.cover) { var v = $('#adm-tpv'); if (v) v.innerHTML = tilePrev(); }
   }
   function onChange(e) {
-    var t = e.target; if (t.id === 'st-asm') return void stColsSave({ asmDef: t.value }); if (t.dataset && t.dataset.st) return stSaveCell(t); if (t.id === 'rd-file') return rdFile(t); if (t.dataset && t.dataset.a === 'cst') return crmStatus(t.getAttribute('data-id'), t.value, t); if (t.id !== 'adm-file' || !t.files || !t.files.length || !A.ed) return;
+    var t = e.target; if (t.id === 'st-asm') return void stColsSave({ asmDef: t.value }); if (t.dataset && t.dataset.st) return stSaveCell(t); if (t.id === 'rd-file') return rdFile(t); if (t.dataset && t.dataset.a === 'cst') return crmStatus(t.getAttribute('data-id'), t.value, t); if (t.id === 'adm-vfile') return vidPicked(t); if (t.id !== 'adm-file' || !t.files || !t.files.length || !A.ed) return;
     var files = Array.prototype.slice.call(t.files); t.value = '';
     if (A.ed.kind === 'tile') {
       uploadFile(files[0], ($('#ed-title').value || '').trim() || 'плитка').then(function (x) { A.ed.cover = x.t + '|' + x.f + '|' + x.pid; var v = $('#adm-tpv'); if (v) v.innerHTML = tilePrev(); }).catch(function (er) { toast(msg(er)); });
@@ -687,11 +747,11 @@
   function onClick(e) {
     var t = e.target.closest('[data-a]'); if (!t || !root.contains(t)) return;
     var a = t.getAttribute('data-a'), id = t.getAttribute('data-id'), ed = A && A.ed;
+    if (Object.prototype.hasOwnProperty.call(EXT, a)) return EXT[a](t, id, e);
     switch (a) {
       case 'login': return doLogin();
       case 'exit': S.admT = S.admT; DRW = false; A = null; if (root) { root.remove(); root = null; document.body.style.overflow = ''; } return;
       case 'setbox': A.setOpen = !A.setOpen; return drawDrawer();
-      case 'hq': var hp = $('.adm-hintp'); if (hp) hp.classList.toggle('open'); return;
       case 'stfind': return stFind(t.getAttribute('data-id'), t);
       case 'stlink': return stLink(t);
       case 'ttlbox': A.ttlOpen = !A.ttlOpen; return drawDrawer();
@@ -700,6 +760,7 @@
       case 'mclose': A && (A.ed = null); return closeModal();
       case 'logout': setDrawer(false); call('adm_logout').catch(function () {}).then(function () { toast('Вы вышли.'); drop(); }); return;
       case 'floors': A.view = 'floors'; return draw();
+      case 'home': closeModal(); setDrawer(false); gtPopClose(); GT.snap = null; gtBar(); A.view = 'floors'; A.path = []; A.q = ''; A.flt = 'all'; A.hide = false; A.ed = null; window.scrollTo(0, 0); return draw();
       case 'stock': setDrawer(false); A.view = 'stock'; return draw();
       case 'tostock': setDrawer(false); A.view = 'stock'; A.flt = 'zero'; A.q = ''; return draw();
       case 'hideban': A.hide = true; return drawBanner();
@@ -793,7 +854,11 @@
       case 'txsave': lock(t); call('adm_textsSave', { delivery: $('#tx-del').value, faq: $('#tx-faq').value, care: $('#tx-care').value, booking_card: $('#tx-book').checked ? 1 : 0 }).then(function () { unlock(t); toast('Тексты сохранены и уже на сайте.'); }).catch(function (er) { unlock(t); toast(msg(er)); }); return;
       case 'stpick': stToggle(id); return;
       case 'stdelsel': if (!A.stSel.length) return toast('Отметьте кадры.'); if (!confirm('Удалить отмеченные кадры (' + A.stSel.length + ') со склада? В канале Телеграма они останутся.')) return; call('adm_stashDel', { ids: A.stSel }).then(function () { A.stSel = []; return stashLoad(); }).catch(function (er) { toast(msg(er)); }); return;
-      case 'stmake': if (!A.stSel.length) return toast('Отметьте кадры одного заказа.'); lock(t); call('adm_stashTake', { ids: A.stSel }).then(function (r) { A.stSel = []; unlock(t); A.ed = null; setEditor('', true, r.photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid }; })); }).catch(function (er) { unlock(t); toast(msg(er)); }); return;
+      case 'stmake':
+        if (!A.stSel.length) return toast('Отметьте кадры одного заказа.');
+        var isV = function (k) { var it = A.stItems.filter(function (x) { return x.id === k; })[0]; return it && it.kind === 'video'; }, vsel = A.stSel.filter(isV), psel = A.stSel.filter(function (k) { return !isV(k); });
+        if (vsel.length > 1) return toast('К набору можно привязать одно видео: оставьте отмеченным одно 🎬.');
+        lock(t); Promise.all([psel.length ? call('adm_stashTake', { ids: psel }) : Promise.resolve({ photos: [] }), vsel.length ? call('adm_stashVid', { id: vsel[0] }) : Promise.resolve(null)]).then(function (rs) { A.stSel = []; unlock(t); A.ed = null; setEditor('', true, rs[0].photos.map(function (x) { return { t: x.t, f: x.f, pid: x.pid }; }), rs[1] ? rs[1].vid : ''); }).catch(function (er) { unlock(t); toast(msg(er)); }); return;
       case 'stai': return aiStart();
       case 'aimode': A.ai.mode = t.getAttribute('data-m'); document.querySelectorAll('.ai-mode').forEach(function (b) { b.classList.toggle('on', b === t); }); return;
       case 'airun': return aiRun();
@@ -833,18 +898,18 @@
     document.querySelectorAll('[data-fl]').forEach(function (b) { var f = A.fl[+b.getAttribute('data-fl')]; if (!f) return; f.icon = b.querySelector('.fl-ic').value; f.title = b.querySelector('.fl-ti').value; f.values = b.querySelector('.fl-va').value.split('\n'); });
   }
   /* ---------- v2.1.3: дополнительные опции ---------- */
-  function drawOptions() { $('.adm-main').innerHTML = '<h2>➕ Дополнительные опции</h2><p class="muted">Услуги к набору: название, цена и подсказка. Включённые опции видны покупателю у наборов (в карточке набора выбираете, какие показывать). Цена 0 — «бесплатно».</p><div id="op-box"><p class="muted">Загружаем…</p></div>'; optsLoad(true); }
+  function drawOptions() { $('.adm-main').innerHTML = '<h2>➕ Дополнительные опции</h2><p class="muted">Услуги к набору: название, цена и подсказка. Включённые опции видны покупателю у наборов (в карточке набора выбираете, какие показывать). Цена 0 — «без доплаты».</p><div id="op-box"><p class="muted">Загружаем…</p></div>'; optsLoad(true); }
   function optsLoad(skip) {
     return call('adm_options').then(function (r) {
       A.opItems = r.items; var el = $('#op-box'); if (!el) return;
-      el.innerHTML = r.items.map(function (o) { return '<div class="box' + (o.hidden ? ' dimbox' : '') + '"><b>' + esc(o.title) + '</b> · ' + (o.price ? H.money(o.price) + ' ₸' : 'бесплатно') + (o.hint ? '<br><small class="muted">' + esc(o.hint) + '</small>' : '') +
+      el.innerHTML = r.items.map(function (o) { return '<div class="box' + (o.hidden ? ' dimbox' : '') + '"><b>' + esc(o.title) + '</b> · ' + (o.price ? H.money(o.price) + ' ₸' : 'без доплаты') + (o.hint ? '<br><small class="muted">' + esc(o.hint) + '</small>' : '') +
         '<div class="adm-row"><button class="chip" data-a="opedit" data-id="' + esc(o.id) + '">✏️ Изменить</button><button class="chip" data-a="opvis" data-id="' + esc(o.id) + '">' + (o.hidden ? '👁️ Включить' : '🙈 Выключить') + '</button><button class="chip danger" data-a="opdel" data-id="' + esc(o.id) + '">🗑️</button></div></div>'; }).join('') +
         '<button class="btn ai-btn" data-a="aiblk" data-k="options" type="button">✨ Помощь ИИ</button><button class="btn pri" data-a="opnew">➕ Новая опция</button>';
       return skip ? 0 : refresh();
     }).catch(function (e) { var el = $('#op-box'); if (el) el.innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; });
   }
   function optAsk(o) {
-    ask(o ? 'Опция' : 'Новая опция', [{ id: 'ed-t', label: 'Название', v: o ? o.title : '', ph: 'Например: Обработка Hi-Float' }, { id: 'ed-n', num: 1, label: 'Цена, ₸ (0 — бесплатно)', v: o ? o.price : 0 }, { id: 'ed-h', label: 'Подсказка покупателю', v: o ? o.hint : '' }], function () {
+    ask(o ? 'Опция' : 'Новая опция', [{ id: 'ed-t', label: 'Название', v: o ? o.title : '', ph: 'Например: Обработка Hi-Float' }, { id: 'ed-n', num: 1, label: 'Цена, ₸ (0 — без доплаты)', v: o ? o.price : 0 }, { id: 'ed-h', label: 'Подсказка покупателю', v: o ? o.hint : '' }], function () {
       call('adm_optionSave', { id: o ? o.id : undefined, nid: A.onid, title: $('#ed-t').value, price: $('#ed-n').value, hint: $('#ed-h').value, hidden: o ? (o.hidden ? 1 : 0) : 0 }).then(function () { closeModal(); return optsLoad(); }).catch(function (er) { var b = $('[data-a=askok]'); unlock(b); $('#ed-err').textContent = msg(er); });
     });
   }
@@ -898,8 +963,8 @@
       '<button class="btn pri" data-a="seosave" type="button">💾 Сохранить раздел</button>' +
       '<div class="box"><h3>🔗 Ссылки с метками (учёт источников в «Статистике»)</h3><div class="chips">' + utm + '</div><p class="muted">Пример: ' + esc(b + '?from=instagram') + '</p></div>' +
       '<div class="box"><h3>🗺️ sitemap.xml и robots.txt</h3><p class="muted">Наборов в карте сайта: ' + (n + 1) + '. Единый пульт при выгрузке сам кладёт эти файлы в корень.</p><div class="chips"><button class="chip" data-a="seomap" type="button">📄 sitemap.xml</button><button class="chip" data-a="seorobots" type="button">🤖 robots.txt</button><button class="chip" data-a="seodl" type="button">⬇️ Скачать оба</button></div></div>' +
-      '<div class="box"><h3>⚡ SEO-паспорт и теги поиска</h3><p class="muted">Для каждой карточки проставляются «Кому» (девочке / мальчику / ребёнку / взрослому / всем), «Повод» (день рождения / выписка / юбилей / свадьба), теги, поисковое описание и Alt — по названию, описанию, составу и разделу. По этим меткам работают поиск и Илона, а мальчику не покажут «девочке», взрослому — детское и выписку. Вручную исправленные паспорта не затираются.</p><div class="chips adm-vstack"><button class="btn pri" data-a="seoauto" type="button">⚡ Автозаполнить SEO и теги поиска для всех карточек</button><button class="chip" data-a="seoautof" type="button">♻️ Пересчитать всё, включая ручные</button></div><div id="seo-auto-res" class="muted"></div></div>' +
-      '<div class="box"><h3>✨ Авто-SEO карточек</h3><p class="muted">Илона пишет поисковое описание и Alt к фото для каждого набора («✨ Помощь ИИ» в карточке → «🔎 SEO-описание и Alt от Илоны»). Уже заполнено: ' + (c.seo_n || 0) + '.</p><button class="btn" data-a="seotpl" type="button">🧩 Заполнить шаблоном без ИИ (где пусто)</button></div>';
+      '<div class="box"><h3>⚡ SEO-паспорт и теги поиска</h3><p class="muted">Для каждой карточки проставляются «Кому» (девочке / мальчику / ребёнку / взрослому / всем), «Повод» (день рождения / выписка / юбилей / свадьба), теги, поисковое описание и Alt — по названию, описанию, составу и разделу. По этим меткам работают поиск и ИИлона, а мальчику не покажут «девочке», взрослому — детское и выписку. Вручную исправленные паспорта не затираются.</p><div class="chips adm-vstack"><button class="btn pri" data-a="seoauto" type="button">⚡ Автозаполнить SEO и теги поиска для всех карточек</button><button class="chip" data-a="seoautof" type="button">♻️ Пересчитать всё, включая ручные</button></div><div id="seo-auto-res" class="muted"></div></div>' +
+      '<div class="box"><h3>✨ Авто-SEO карточек</h3><p class="muted">ИИлона пишет поисковое описание и Alt к фото для каждого набора («✨ Помощь ИИ» в карточке → «🔎 SEO-описание и Alt от ИИлоны»). Уже заполнено: ' + (c.seo_n || 0) + '.</p><button class="btn" data-a="seotpl" type="button">🧩 Заполнить шаблоном без ИИ (где пусто)</button></div>';
   }
   function drawTexts() {
     var m = $('.adm-main'); m.innerHTML = '<h2>📝 Тексты витрины и памятки</h2><p class="muted">Меняется сразу на сайте, публиковать не нужно.</p><div id="tx-box"><p class="muted">Загружаем…</p></div>';
@@ -909,7 +974,7 @@
     }).catch(function (e) { $('#tx-box').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; });
   }
   /* ---------- v2.1.3: склад фото / заготовки ---------- */
-  function drawStash() { A.stSel = []; $('.adm-main').innerHTML = '<h2>🖼️ Склад фото / Заготовки</h2><p class="muted">Сюда попадают снимки из закрытого канала (без подписи). Отметьте кадры одного заказа и соберите из них карточку — фото сами встанут в форму нового набора. Использованные кадры убираются отсюда сами после «🚀 Опубликовать».</p>' + liveBar() + '<div id="st-box"><p class="muted">Загружаем…</p></div>'; live('stash', function () { return stashLoad().then(function () { A.bd = A.bd || {}; A.bd.stash = (A.stItems || []).length; drawDrawer(); }); }); }
+  function drawStash() { A.stSel = []; $('.adm-main').innerHTML = '<h2>🖼️ Склад фото и видео</h2><p class="muted">Сюда попадают снимки и видео из закрытого канала (без подписи); видео — только до 19,9 МБ, а тяжёлое бот отклонит понятным сообщением в канале. Отметьте кадры одного заказа (и при желании одно ролик 🎬) и соберите из них карточку — фото и видео сами встанут в форму нового набора. Использованные кадры убираются отсюда сами после «🚀 Опубликовать».</p>' + liveBar() + '<div id="st-box"><p class="muted">Загружаем…</p></div>'; live('stash', function () { return stashLoad().then(function () { A.bd = A.bd || {}; A.bd.stash = (A.stItems || []).length; drawDrawer(); }); }); }
   function stashLoad() {
     return call('adm_stash').then(function (r) {
       A.stItems = r.items; var el = $('#st-box'); if (!el) return;
@@ -920,7 +985,7 @@
   }
   function stGrid() {
     var g = $('#st-grid'); if (!g) return;
-    g.innerHTML = A.stItems.map(function (x) { var on = A.stSel.indexOf(x.id) >= 0; return '<button class="adm-pt' + (on ? ' on' : '') + '" data-a="stpick" data-id="' + esc(x.id) + '" type="button">' + thumb(x, 'adm-img') + '<small>' + (on ? '☑️ ' : '⬜ ') + esc(String(x.created).slice(5, 16)) + '</small></button>'; }).join('');
+    g.innerHTML = A.stItems.map(function (x) { var on = A.stSel.indexOf(x.id) >= 0; return '<button class="adm-pt' + (on ? ' on' : '') + '" data-a="stpick" data-id="' + esc(x.id) + '" type="button">' + (x.kind === 'video' ? '<span class="adm-vt">🎬<br>Видео' + (x.size ? '<br>' + vidMb(x.size) + ' МБ' : '') + '</span>' : thumb(x, 'adm-img')) + '<small>' + (on ? '☑️ ' : '⬜ ') + esc(String(x.created).slice(5, 16)) + '</small></button>'; }).join('');
     var n = $('#st-n'); if (n) n.textContent = 'Отмечено: ' + A.stSel.length + ' из ' + A.stItems.length; H.hydrate();
   }
   function stToggle(id) {
@@ -950,21 +1015,21 @@
   function aiRun() {
     var pr = parseInt($('#ai-price').value, 10);
     if (!(pr > 0)) { $('#ed-err').textContent = 'Укажите цену набора в тенге — это обязательное поле.'; return; }
-    A.ai.price = pr; A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона разбирает фото…');
+    A.ai.price = pr; A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('ИИлона разбирает фото…');
     call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes }).then(function (r) {
       A.ai.res = r; A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); A.ai.cat = catOk(r.category_id) ? r.category_id : '';
       if (A.ai.cat) aiCatStep(); else aiPick('ИИ не смог уверенно определить раздел — выберите его сами.');
     }).catch(aiFail);
   }
   function aiRedo() {   // «🔄 Пересобрать всё заново»: описание, состав, метки, раздел — с учётом правок; цена остаётся прежней
-    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона пересобирает набор…');
+    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('ИИлона пересобирает набор…');
     call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes }).then(function (r) {
       var keep = A.ai.cat; A.ai.res = r; A.ai.items = (r.items || []).map(function (x) { return { name: x.name, qty: x.qty }; }); if (!catOk(keep)) keep = catOk(r.category_id) ? r.category_id : ''; A.ai.cat = keep;
       if (A.ai.cat) aiReport(); else aiPick('Выберите раздел.');
     }).catch(aiFail);
   }
   function aiDescOnly() {   // «✨ Переписать только описание»: состав и цена не меняются
-    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('Илона переписывает описание…');
+    A.ai.notes = val('ai-notes').trim().slice(0, 500); aiBusy('ИИлона переписывает описание…');
     call('adm_aiStash', { ids: A.ai.ids, notes: A.ai.notes, only: 'desc' }).then(function (r) { A.ai.res.description = r.description || A.ai.res.description; aiReport(); }).catch(aiFail);
   }
   function aiCatStep() {
@@ -1014,7 +1079,7 @@
     var a = A.ai; lock(t, '⏳ Записываем…');
     var done = function (r) { A.stock = null; A.ai = null; return refresh().then(function () { return r; }); };
     if (a.kind === 'set') {
-      call('adm_aiSetSave', { nid: a.nid, ids: a.ids, price: a.price, mode: a.mode, category: a.cat, description: a.res.description, extra: a.res.extra, filt: a.res.filt, items: aiClean() }).then(done).then(function (r) {
+      call('adm_aiSetSave', { nid: a.nid, ids: a.ids, price: a.price, mode: a.mode || 'none', category: a.cat, description: a.res.description, extra: a.res.extra, filt: a.res.filt, items: aiClean() }).then(done).then(function (r) {
         modal('<h2>✅ Готово</h2><p>«' + esc(r.title) + '» сохранён как <b>ЧЕРНОВИК</b> (🙈 скрыт с сайта) в разделе «' + esc(catPath(a.cat)) + '», фото: ' + (r.photos || 0) + '.</p>' +
           '<p>Книга учёта: новых позиций ' + (r.created || 0) + (a.mode === 'stock' ? ', прибавлено к существующим ' + (r.bumped || 0) : ', существующих не тронуто ' + (r.kept || 0)) + '; к карточке привязано позиций: ' + (r.linked || 0) + '.</p>' +
           '<p class="muted">Чтобы покупатели увидели набор, откройте «☰ Меню админа» и нажмите «🚀 Опубликовать изменения».</p><button class="btn pri" data-a="mclose" type="button">Закрыть</button>');
@@ -1369,7 +1434,7 @@
   }
   function chDraw() {
     var b = $('#chbox'); if (!b) return;
-    b.innerHTML = '<h3>🎛️ Кнопки и чипсы чата Илоны</h3><p class="muted">Верхняя лента быстрых кнопок в чате. Тумблер Вкл/Выкл, название, текст запроса и привязка: раздел каталога, «Кому», «Повод», тег и бюджет. Анти-конфликты (мальчику — не «девочке», взрослому — не детское) работают всегда.</p>' +
+    b.innerHTML = '<h3>🎛️ Кнопки и чипсы чата ИИлоны</h3><p class="muted">Верхняя лента быстрых кнопок в чате. Тумблер Вкл/Выкл, название, текст запроса и привязка: раздел каталога, «Кому», «Повод», тег и бюджет. Анти-конфликты (мальчику — не «девочке», взрослому — не детское) работают всегда.</p>' +
       A.chips.list.map(chRow).join('') + '<div class="adm-row"><button class="chip" data-a="chadd" type="button">➕ Добавить кнопку</button><button class="chip" data-a="chreset" type="button">↩️ Стандартный набор</button><button class="btn pri" data-a="chsave" type="button">💾 Сохранить кнопки</button></div>';
   }
   function chipsBox() {
@@ -1379,10 +1444,10 @@
     call('adm_aiChips', {}).then(function (r) { A.chips = { list: r.chips, cats: r.cats }; if (A.view === 'aiset') chDraw(); }).catch(function (e) { d.innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; });
   }
   function drawAiSet0() {
-    var c = A.aic; if (!c) { $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 Илона — ИИ-декоратор витрины</h2><p class="muted">⏳ Загружаю…</p>'; return aiLoad().then(function () { if (A.view === 'aiset') drawAiSet(); }).catch(function (e) { $('.adm-main').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; }); }
-    $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 Илона — ИИ-декоратор витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт администратору в WhatsApp.</p></div>' +
+    var c = A.aic; if (!c) { $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 ИИлона — ИИ-декоратор витрины</h2><p class="muted">⏳ Загружаю…</p>'; return aiLoad().then(function () { if (A.view === 'aiset') drawAiSet(); }).catch(function (e) { $('.adm-main').innerHTML = '<div class="err">' + esc(msg(e)) + '</div>'; }); }
+    $('.adm-main').innerHTML = '<h2>👩🏻‍🎨 ИИлона — ИИ-декоратор витрины</h2><div class="box"><div class="adm-row"><button class="chip' + (c.on ? ' on' : '') + '" data-a="aitog" type="button">' + (c.on ? '🟢 Включён на витрине' : '⚪ Выключен') + '</button></div><p class="muted">🔑 Ключ Gemini: ' + (c.key ? 'подключён' : 'не подключён') + '. Отвечает только про шары и заказы; мат игнорирует без нравоучений; сложные заказы передаёт администратору в WhatsApp.</p></div>' +
       '<div class="box"><div class="adm-row"><button class="chip" data-a="ailist" data-id="allow" type="button">✅ Разрешения (' + c.allow.length + ')</button><button class="chip" data-a="ailist" data-id="deny" type="button">🚫 Запреты (' + c.deny.length + ')</button></div></div>' +
-      '<div class="box"><h3>📜 Паспорт правил</h3><p class="muted">Дополнительные указания Илоне — виртуальному ИИ-декоратору (девушка, аэродизайнер из Уральска): о магазине, акциях, стиле. Илона знает фактуры Пастель, Макарунс, Хром, Металлик, Перламутр/Шёлк, Кристалл, Неон, Ретро и называет только «Окончательную цену ₸» из Прайса — себестоимость ей недоступна. Жёсткие правила безопасности выше этих указаний.</p><textarea id="ai-pass" rows="8" maxlength="4000">' + esc(c.passport) + '</textarea><small id="ai-pcnt" class="muted">' + String(c.passport || '').length + ' / 4000 символов</small><button class="btn pri" data-a="aipass" type="button">💾 Сохранить паспорт</button></div>' +
+      '<div class="box"><h3>📜 Паспорт правил</h3><p class="muted">Дополнительные указания ИИлоне — виртуальному ИИ-декоратору (девушка, аэродизайнер из Уральска): о магазине, акциях, стиле. ИИлона знает фактуры Пастель, Макарунс, Хром, Металлик, Перламутр/Шёлк, Кристалл, Неон, Ретро и называет только «Окончательную цену ₸» из Прайса — себестоимость ей недоступна. Жёсткие правила безопасности выше этих указаний.</p><textarea id="ai-pass" rows="8" maxlength="4000">' + esc(c.passport) + '</textarea><small id="ai-pcnt" class="muted">' + String(c.passport || '').length + ' / 4000 символов</small><button class="btn pri" data-a="aipass" type="button">💾 Сохранить паспорт</button></div>' +
       '<div class="box"><h3>🧪 Тест ИИ</h3><p class="muted">Работает даже при выключенном помощнике — покупатели его не видят.</p><div class="adm-row"><input id="ai-tq" placeholder="Например: хочу арку на день рождения дочки" maxlength="300"><button class="chip" data-a="aitest" type="button">🧪 Проверить</button></div><div id="ai-tr"></div></div>' +
       engHTML() + auditBox() + '<div class="box"><h3>🔐 Ключи (хранятся только в «Свойствах скрипта»)</h3><p class="muted">Введите мастер-пароль шлюза и новый ключ. Ничего не сохраняется в браузере и не показывается после отправки.</p>' + pwField('sx-m', 'Мастер-пароль') + '<input id="sx-g" type="password" autocomplete="off" placeholder="Новый ключ Gemini API (необязательно)"><button class="btn" data-a="aikeys" type="button">🔐 Передать ключ шлюзу</button><div id="sx-r"></div></div>';
   }
@@ -1444,7 +1509,7 @@
   function aiHelpWin(id) {
     var p = A.shop.products.filter(function (x) { return x.id === id; })[0]; if (!p) return;
     A.aihMode = 'none';
-    modal('<h2>✨ Помощь ИИ</h2><label>Режим учёта склада</label><div class="ai-modes">' + AIHM.map(function (m) { return '<button class="chip aih-mode' + (m[0] === A.aihMode ? ' on' : '') + '" data-a="aihmode" data-m="' + m[0] + '" type="button">' + (m[0] === A.aihMode ? '🔘 ' : '⚪ ') + m[1] + '</button>'; }).join('') + '</div>' + '<p class="muted">«' + esc(p.title) + '». Илона только предлагает — до вашего подтверждения ничего не меняется. Результат попадёт в ЧЕРНОВИК, на сайт — после «🚀 Опубликовать».</p>' + notesBlock('') + AIH.map(function (t) { return '<button class="btn' + (t[0] === 'full' ? ' pri' : '') + '" data-a="aihrun" data-id="' + esc(id) + '" data-t="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '<button class="btn" data-a="aiseo" data-id="' + esc(id) + '" type="button">🔎 SEO-описание и Alt от Илоны</button><button class="btn" data-a="passopen" data-id="' + esc(id) + '" type="button">🪪 SEO-паспорт: Кому / Повод</button><div id="aih-err" class="adm-err"></div><button class="btn" data-a="mclose" type="button">Закрыть</button>');
+    modal('<h2>✨ Помощь ИИ</h2><label>Режим учёта склада</label><div class="ai-modes">' + AIHM.map(function (m) { return '<button class="chip aih-mode' + (m[0] === A.aihMode ? ' on' : '') + '" data-a="aihmode" data-m="' + m[0] + '" type="button">' + (m[0] === A.aihMode ? '🔘 ' : '⚪ ') + m[1] + '</button>'; }).join('') + '</div>' + '<p class="muted">«' + esc(p.title) + '». ИИлона только предлагает — до вашего подтверждения ничего не меняется. Результат попадёт в ЧЕРНОВИК, на сайт — после «🚀 Опубликовать».</p>' + notesBlock('') + AIH.map(function (t) { return '<button class="btn' + (t[0] === 'full' ? ' pri' : '') + '" data-a="aihrun" data-id="' + esc(id) + '" data-t="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '<button class="btn" data-a="aiseo" data-id="' + esc(id) + '" type="button">🔎 SEO-описание и Alt от ИИлоны</button><button class="btn" data-a="passopen" data-id="' + esc(id) + '" type="button">🪪 SEO-паспорт: Кому / Повод</button><div id="aih-err" class="adm-err"></div><button class="btn" data-a="mclose" type="button">Закрыть</button>');
   }
   function aiFiltTxt(o, names) { return Object.keys(o || {}).map(function (k) { return (names[k] || k) + ': ' + o[k].join(', '); }).join('\n') || '—'; }
   function aiHelpCmp(id, r) {
@@ -1533,7 +1598,7 @@
       case 'nchip': var nt = $('#ai-notes'); if (nt) { var w = t.getAttribute('data-v'); if (nt.value.toLowerCase().indexOf(w.toLowerCase()) < 0) nt.value = (nt.value ? nt.value.replace(/[\s,]+$/, '') + ', ' : '') + w.toLowerCase(); } return;
       case 'ai2redo': return aiRedo();
       case 'ai2desc': return aiDescOnly();
-      case 'aiseo': lock(t, '⏳ Илона пишет SEO…'); return call('adm_aiSeo', { id: id }).then(function (r) { var o = {}; o[id] = r; return call('adm_seoSave', { items: o }).then(function () { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.style.color = 'inherit'; el.textContent = '✅ Сохранено. Описание: ' + r.d + ' | Alt: ' + r.a; } }); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
+      case 'aiseo': lock(t, '⏳ ИИлона пишет SEO…'); return call('adm_aiSeo', { id: id }).then(function (r) { var o = {}; o[id] = r; return call('adm_seoSave', { items: o }).then(function () { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.style.color = 'inherit'; el.textContent = '✅ Сохранено. Описание: ' + r.d + ' | Alt: ' + r.a; } }); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
       case 'seosave': return seoSave(t);
       case 'seocopy': return seoCopy(t.getAttribute('data-v') || '', t.getAttribute('data-ok') || 'Скопировано');
       case 'seomap': return seoCopy(seoSitemap(), 'sitemap.xml скопирован');
@@ -1542,7 +1607,8 @@
       case 'seotpl': return seoTemplate(t);
       case 'seohead': return seoCopy(seoHeadSnippet(), 'Код для <head> скопирован');
       case 'aihelp': return aiHelpWin(id || (A.ed && A.ed.id));
-      case 'aihrun': lock(t, '⏳ ИИ смотрит фото…'); return call('adm_aiHelp', { id: id, task: t.getAttribute('data-t'), mode: aihModeGet(), notes: val('ai-notes').trim().slice(0, 500) }).then(function (r) { closeModal(); aiHelpCmp(id, r); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
+      case 'aihrun': lock(t, '⏳ ИИ смотрит фото…'); return call('adm_aiHelp', { id: id, task: t.getAttribute('data-t'), mode: aihModeGet(), notes: val('ai-notes').trim().slice(0, 500) }).then(function (r) { closeModal(); aiHelpCmp(id, r); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; if (e && (e.code === 'no_options' || e.code === 'opts_off')) el.innerHTML = '<button class="btn" data-a="aihopts" type="button">' + esc(msg(e)) + ' 👉</button>'; else el.textContent = msg(e); } });
+      case 'aihopts': closeModal(); A.view = 'options'; setDrawer(false); return draw();
       case 'aihmode': A.aihMode = t.getAttribute('data-m'); document.querySelectorAll('.aih-mode').forEach(function (b) { var on = b === t; b.classList.toggle('on', on); var l = ''; AIHM.forEach(function (m) { if (m[0] === b.getAttribute('data-m')) l = m[1]; }); b.textContent = (on ? '🔘 ' : '⚪ ') + l; }); return;
       case 'aiblk': return aiBlkRun(t, t.getAttribute('data-k'));
       case 'aiblkok': return aiBlkApply(t);
@@ -1555,5 +1621,300 @@
     }
   }
 
-  window.SHARADM = { open: open };
+  /* ---------- v2.2.15: локальный авто-вход, защищённый глоссарий, «🎓 Демо-тренажёр», «📖 Глоссарий и сценарии» ---------- */
+  function autoLogin(pw) {   // вызывается из app.js только на localhost / 127.0.0.1, пароль приходит из Единого Пульта одноразово и нигде не хранится
+    shell(); $('.adm-top').innerHTML = ''; $('.adm-back').innerHTML = ''; $('.adm-drawer').innerHTML = ''; setDrawer(false); $('.adm-ban').innerHTML = ''; $('.adm-main').innerHTML = '';
+    modal('<h2>⏳ Вхожу…</h2><p class="muted">Локальный вход из Единого Пульта.</p>');
+    var p = pw; pw = null;
+    return H.api('adm_login', { pw: p, ttl: ttlGet() }).then(function (r) {
+      p = null; S.admT = r.token; ssave(r.token, r.expiresAt); A = { t: r.token, path: [], view: 'floors', q: '', flt: 'all', hide: false, stock: null };
+      closeModal(); return refresh();
+    }).catch(function () { p = null; loginUI(); var er = $('#adm-err'); if (er) er.textContent = 'Авто-вход не удался. Введите пароль вручную.'; });
+  }
+  /* ---------- v2.2.16: видео набора — загрузка с телефона (до 19,9 МБ) и встроенный визуальный резак ---------- */
+  var VMAX = 19.9 * 1024 * 1024, VT = null;
+  function vidMb(n) { return String(Math.round(n / 1048576 * 10) / 10).replace('.', ','); }
+  function vidTime(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function setVideoDraw() {
+    var e = A.ed, el = $('#ed-video'); if (!el || !e) return;
+    el.innerHTML = (e.vup ? '<p class="muted">⏳ ' + esc(e.vup) + '</p>' : '') +
+      (e.video ? '<div class="box">🎬 Видео привязано к набору. Покупатели увидят «🎬 Видеообзор» после «🚀 Опубликовать изменения».</div><button class="chip" data-a="viddel" type="button">🗑️ Убрать видео</button>' : '<p class="muted">Видео не привязано: загрузите ролик с телефона или возьмите со «Склада фото и видео».</p>') +
+      '<div id="ed-vlist"></div>';
+  }
+  function vidPicked(inp) {
+    var f = inp.files && inp.files[0]; inp.value = ''; if (!f || !A.ed) return;
+    if (!/^video\//i.test(f.type || '') && !/\.(mp4|mov|m4v|webm)$/i.test(f.name || '')) return toast('Нужен видеофайл (MP4, MOV или WebM).');
+    if (f.size <= VMAX) return vidSend(f, f.type || 'video/mp4');
+    vidTrimOpen(f);   // тяжелее 19,9 МБ — открывается встроенный резак
+  }
+  function readDataUrl(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej({ code: 'bad_video' }); }; r.readAsDataURL(blob); }); }
+  function vidSend(blob, mime) {
+    var e = A.ed; if (!e) return Promise.resolve();
+    if (blob.size > VMAX) { toast('Ролик всё ещё тяжелее 19,9 МБ — сократите фрагмент.'); return Promise.resolve(); }
+    e.vup = 'Загружается видео (' + vidMb(blob.size) + ' МБ)…'; setVideoDraw();
+    return readDataUrl(blob).then(function (d) {
+      if (!/^data:video\//.test(d)) d = d.replace(/^data:[^,]*/, 'data:' + String(mime || 'video/mp4').split(';')[0] + ';base64');
+      return call('adm_videoUp', { data: d, label: e.p ? e.p.title : '' });
+    }).then(function (r) { e.video = r.vid; e.vup = ''; setVideoDraw(); toast('✅ Видео загружено — нажмите «💾 Сохранить»', 3500); }).catch(function (x) { e.vup = ''; setVideoDraw(); toast(msg(x)); });
+  }
+  function vidTrimOpen(file) {
+    var e = A.ed, vl = $('#ed-vlink'); if (vl) e.vlink = vl.value;
+    var url = URL.createObjectURL(file); VT = { file: file, url: url, dur: 0, a: 0, b: 1000, busy: false };
+    modal('<h2>✂️ Резак видео (до 19,9 МБ)</h2><p class="muted">Ролик весит ' + vidMb(file.size) + ' МБ — больше лимита витрины (19,9 МБ). Выберите нужный фрагмент ползунками «Начало» и «Конец».</p>' +
+      '<video id="vt-video" class="vt-video" controls playsinline preload="metadata" src="' + url + '"></video>' +
+      '<label>Начало: <b id="vt-al">0:00</b></label><input id="vt-a" data-a="vta" type="range" min="0" max="1000" value="0">' +
+      '<label>Конец: <b id="vt-bl">0:00</b></label><input id="vt-b" data-a="vtb" type="range" min="0" max="1000" value="1000">' +
+      '<div id="vt-cnt" class="vt-cnt">⏳ Читаю ролик…</div><div id="vt-err" class="adm-err"></div><div id="vt-prog" class="muted"></div>' +
+      '<button class="btn pri" data-a="vtgo" id="vt-go" type="button" disabled>✅ Обрезать и загрузить</button><button class="btn" data-a="vtcancel" type="button">← Отмена</button>');
+    var v = $('#vt-video');
+    function ready() {
+      if (!isFinite(v.duration)) { v.onseeked = function () { v.onseeked = null; v.currentTime = 0; setTimeout(ready, 50); }; v.currentTime = 1e7; return; }   // WebM без длительности
+      VT.dur = v.duration; vidTrimUpd();
+    }
+    v.onloadedmetadata = ready;
+    v.onerror = function () { var er = $('#vt-err'); if (er) er.textContent = 'Браузер не смог открыть этот ролик. Отправьте его в Телеграм-канал: ролик до 19,9 МБ появится на складе.'; };
+  }
+  function vidTrimUpd(which) {
+    if (!VT || !VT.dur) return;
+    var a = $('#vt-a'), b = $('#vt-b'); if (!a || !b) return;
+    var av = +a.value, bv = +b.value, gap = Math.min(900, Math.ceil(1000 * 0.5 / VT.dur));
+    if (av > bv - gap) { if (which === 'a') { av = Math.max(0, bv - gap); a.value = av; } else { bv = Math.min(1000, av + gap); b.value = bv; } }
+    VT.a = av; VT.b = bv; var seg = VT.dur * (bv - av) / 1000, est = VT.file.size * seg / VT.dur, ok = est <= VMAX;
+    $('#vt-al').textContent = vidTime(VT.dur * av / 1000); $('#vt-bl').textContent = vidTime(VT.dur * bv / 1000);
+    var c = $('#vt-cnt'); c.className = 'vt-cnt ' + (ok ? 'vt-ok' : 'vt-bad');
+    c.textContent = (ok ? '🟢 ' : '🔴 ') + 'Фрагмент ' + vidTime(seg) + ' · примерно ' + vidMb(est) + ' МБ из 19,9 МБ' + (ok ? ' — подходит' : ' — слишком тяжёлый, сократите');
+    $('#vt-go').disabled = !ok || VT.busy;
+    var v = $('#vt-video'); if (v && !VT.busy && which) { try { v.currentTime = VT.dur * (which === 'a' ? av : bv) / 1000; } catch (x) {} }
+  }
+  function vidTrimClose(back) { if (VT && VT.url) { try { URL.revokeObjectURL(VT.url); } catch (x) {} } VT = null; if (back && A.ed) setForm(); }
+  function vidTrimGo() {
+    var T = VT, v = $('#vt-video'), er = $('#vt-err'), pr = $('#vt-prog'); if (!T || T.busy || !v) return;
+    var cap = v.captureStream || v.mozCaptureStream;
+    if (!cap || !window.MediaRecorder) { er.textContent = 'Этот браузер не умеет вырезать видео. Отправьте ролик в Телеграм-канал, обрежьте его ножницами в Телеграме или выберите ролик покороче.'; return; }
+    var a = T.dur * T.a / 1000, b = T.dur * T.b / 1000, seg = b - a;
+    var mts = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], mt = '';
+    for (var i = 0; i < mts.length; i++) { try { if (MediaRecorder.isTypeSupported(mts[i])) { mt = mts[i]; break; } } catch (x) {} }
+    var vbps = Math.max(300000, Math.min(T.file.size * 8 / T.dur, 17.5 * 1048576 * 8 / seg - 128000));   // вес фрагмента не выходит за лимит
+    T.busy = true; er.textContent = ''; $('#vt-go').disabled = true; $('#vt-a').disabled = true; $('#vt-b').disabled = true;
+    var chunks = [], rec = null, done = false, tm = null;
+    function fail(t) { if (done) return; done = true; clearTimeout(tm); try { v.pause(); } catch (x) {} T.busy = false; er.textContent = t; pr.textContent = ''; $('#vt-a').disabled = false; $('#vt-b').disabled = false; vidTrimUpd(); }
+    function finish() {
+      if (done) return; done = true; clearTimeout(tm); try { v.pause(); } catch (x) {}
+      var type = String((rec && rec.mimeType) || mt || 'video/webm').split(';')[0], blob = new Blob(chunks, { type: type });
+      if (!blob.size) { done = false; return fail('Не удалось вырезать фрагмент. Попробуйте другой фрагмент.'); }
+      if (blob.size > VMAX) { done = false; return fail('Фрагмент получился ' + vidMb(blob.size) + ' МБ — всё ещё тяжелее 19,9 МБ. Сократите его ползунками.'); }
+      vidTrimClose(false); VT = null; setForm(); vidSend(blob, type);
+    }
+    try {
+      v.pause(); v.onseeked = function () {
+        v.onseeked = null;
+        try {
+          var stream = cap.call(v); rec = new MediaRecorder(stream, mt ? { mimeType: mt, videoBitsPerSecond: vbps, audioBitsPerSecond: 96000 } : { videoBitsPerSecond: vbps });
+          rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+          rec.onstop = finish; rec.onerror = function () { fail('Запись фрагмента не удалась.'); };
+          rec.start(500); v.muted = false; v.ontimeupdate = function () { var k = Math.max(0, Math.min(1, (v.currentTime - a) / seg)); pr.textContent = '✂️ Вырезаю фрагмент… ' + Math.round(k * 100) + '%'; if (v.currentTime >= b - 0.05) { v.ontimeupdate = null; try { rec.stop(); } catch (x) { finish(); } } };
+          v.onended = function () { try { rec.stop(); } catch (x) { finish(); } };
+          var pp = v.play(); if (pp && pp.catch) pp.catch(function () { fail('Браузер не дал запустить воспроизведение. Нажмите «Обрезать и загрузить» ещё раз.'); });
+          tm = setTimeout(function () { try { rec.stop(); } catch (x) { finish(); } }, (seg + 10) * 1000);
+        } catch (x2) { fail('Этот браузер не смог вырезать видео. Отправьте ролик в Телеграм-канал или выберите ролик покороче.'); }
+      };
+      v.currentTime = a;
+    } catch (x3) { fail('Не удалось начать обрезку.'); }
+  }
+  var DM = { sc: null, step: 0, scr: '', sel: '', list: false, back: [] };
+  function dmReset() { DM = { sc: null, step: 0, scr: '', sel: '', list: false, back: [] }; }
+  function loadGl() {
+    if (A.gl) return Promise.resolve(A.gl);
+    return call('adm_glossary').then(function (r) { A.gl = r; return r; });
+  }
+  function glScr(id) { var g = A.gl && A.gl.glossary; return g ? (g.screens.filter(function (x) { return x.id === id; })[0] || null) : null; }
+  function glBtn(scr, k) { var s = glScr(scr); return s ? (s.b.filter(function (b) { return b.k === k; })[0] || null) : null; }
+  function glFirst(scr) { var s = glScr(scr); return s && s.b.length ? s.b[0] : null; }
+  function glFail(e) { var m = $('.adm-main'); if (m) m.innerHTML = '<h2>⚠️ Глоссарий не загрузился</h2><div class="adm-err" style="display:block">' + esc(msg(e)) + '</div><p class="muted">Глоссарий отдаёт только шлюз после входа по паролю. Загрузите свежий шлюз в Apps Script и сделайте новое развёртывание.</p>'; }
+  function dmBlocks(b) {
+    return '<div class="dm-blk"><b>1) Что это и зачем</b><p>' + esc(b.tip) + '</p></div><div class="dm-blk"><b>2) Что откроется после нажатия</b><p>' + esc(b.o) + '</p></div><div class="dm-blk"><b>3) Чем закончится</b><p>' + esc(b.e) + '</p></div>' +
+      (b.i ? '<button class="btn pri" data-a="dmin" data-id="' + esc(b.i) + '" type="button">👉 Посмотреть, что откроется внутри</button>' : '');
+  }
+  function dmScreen(sid, hl, sel) {
+    var s = glScr(sid); if (!s) return '<p class="muted">Экран не найден.</p>';
+    return '<div class="dm-scr" data-scr="' + esc(sid) + '"><div class="dm-st">' + esc(s.t) + '</div><p class="muted">' + esc(s.d) + '</p><div class="dm-bs">' + s.b.map(function (b) {
+      return '<button class="chip dm-b' + (hl === b.k ? ' dm-hl' : '') + (sel === b.k ? ' dm-sel' : '') + '" data-a="dmb" data-k="' + esc(b.k) + '" type="button">' + esc(b.l) + '</button>';
+    }).join('') + '</div></div>';
+  }
+  function dmOut() {
+    var g = A.gl.glossary, b = DM.sel ? glBtn(DM.scr, DM.sel) : null, h = '';
+    if (!b) return '';
+    if (DM.sc >= 0 && DM.back.length) { /* свободный осмотр окна — жёлтый баннер отключён */ } else if (DM.sc >= 0) { var st = g.scenarios[DM.sc].s[DM.step]; h += (st.btn && DM.scr === st.scr && DM.sel === st.btn) ? '<div class="ok dm-v">✅ Верно!</div>' : '<div class="dm-v dm-bad">ℹ️ Это другая кнопка — но вот что она делает. В этом шаге нужна подсвеченная.</div>'; }
+    return h + '<div class="box dm-box"><b>' + esc(b.l) + '</b>' + dmBlocks(b) + '</div>';
+  }
+  function dmDraw() {
+    var m = $('.adm-main'); if (!m || A.view !== 'demo') return;
+    var g = A.gl.glossary, h = '<h2>🎓 Демо-тренажёр (Обучение)</h2><button class="chip gt-tog" data-a="gtog" type="button">' + gtLabel() + '</button><div class="dm-wrap"><div class="dm-note">🧪 Это безопасная копия Админки: ничего не отправляется и не меняется в магазине.</div>';
+    if (DM.sc === null) {
+      h += '<p class="muted">Выберите сценарий — тренажёр проведёт по шагам и подсветит нужную кнопку.</p>' + g.scenarios.map(function (s, i) { return '<button class="btn dm-sc" data-a="dmsc" data-id="' + i + '" type="button">' + esc(s.t) + ' <small>· ' + s.s.length + ' шаг.</small></button>'; }).join('') + '<button class="btn pri" data-a="dmfree" type="button">🧭 Свободный режим</button>';
+    } else if (DM.sc >= 0) {
+      var sc = g.scenarios[DM.sc], st = sc.s[DM.step], last = DM.step >= sc.s.length - 1;
+      h += '<button class="chip" data-a="dmhome" type="button">← К списку</button><h3>' + esc(sc.t) + '</h3><div class="dm-step">Шаг ' + (DM.step + 1) + ' из ' + sc.s.length + '</div><div class="dm-txt">' + esc(st.t) + '</div>' +
+        (DM.back.length ? '<p class="dm-free">🔍 Свободный осмотр окна. Нажимайте на любые кнопки для справки или вернитесь кнопкой «← Вернуться»</p>' : st.btn ? '<p class="muted">Нажмите подсвеченную кнопку на экране ниже.</p>' : '<p class="muted">Здесь просто прочитайте — нажимать ничего не нужно.</p>') +
+        (DM.back.length ? '<button class="chip" data-a="dmbk" type="button">← Вернуться</button>' : '') +
+        dmScreen(DM.scr, DM.scr === st.scr ? st.btn : '', DM.sel) + '<div id="dm-out">' + dmOut() + '</div>' +
+        '<div class="adm-row">' + (DM.step ? '<button class="btn" data-a="dmprev" type="button">← Предыдущий шаг</button>' : '<button class="btn" data-a="dmhome" type="button">← К списку сценариев</button>') + '<button class="btn pri" data-a="dmnext" type="button">' + (last ? '🏁 Завершить' : (sc.s[DM.step + 1].scr !== st.scr ? '👉 Перейти к следующему шагу →' : 'Дальше →')) + '</button></div>';
+    } else {
+      h += '<button class="chip" data-a="dmhome" type="button">← К списку</button><h3>🧭 Свободный режим</h3><p class="muted">Выберите экран Админки и нажимайте на любые кнопки: тренажёр объяснит каждую.</p><div class="chips wrap">' +
+        g.screens.map(function (s) { return '<button class="chip' + (DM.scr === s.id ? ' on' : '') + '" data-a="dmscr" data-id="' + esc(s.id) + '" type="button">' + esc(s.t) + '</button>'; }).join('') + '</div>';
+      if (DM.scr) {
+        var cs = glScr(DM.scr);
+        h += (DM.back.length ? '<button class="chip" data-a="dmbk" type="button">← Вернуться</button>' : '') + dmScreen(DM.scr, '', DM.sel) + '<p class="muted">Первая кнопка уже описана ниже. Нажмите на любую другую — увидите её описание.</p><div id="dm-out">' + dmOut() + '</div>' +
+          '<button class="chip' + (DM.list ? ' on' : '') + '" data-a="dmlist" type="button">📋 Показать описания всех кнопок списком</button>' +
+          (DM.list && cs ? '<div class="dm-all">' + cs.b.map(function (b) { return '<div class="box dm-box"><b>' + esc(b.l) + '</b>' + dmBlocks(b) + '</div>'; }).join('') + '</div>' : '');
+      }
+    }
+    m.innerHTML = h + '</div>';
+  }
+  function dmStep() { var st = A.gl.glossary.scenarios[DM.sc].s[DM.step]; DM.scr = st.scr || ''; DM.sel = ''; DM.back = []; }
+  function drawDemo() {
+    $('.adm-main').innerHTML = '<h2>🎓 Демо-тренажёр (Обучение)</h2><p class="muted">⏳ Загружаю…</p>';
+    loadGl().then(function () { dmDraw(); }).catch(glFail);
+  }
+  function glText(b) { return '<div class="box dm-box"><b>' + esc(b.l) + '</b>' + dmBlocks(b).replace(/<button[\s\S]*?<\/button>/, '') + '</div>'; }
+  function drawGloss() {
+    $('.adm-main').innerHTML = '<h2>📖 Глоссарий и сценарии</h2><p class="muted">⏳ Загружаю…</p>';
+    loadGl().then(function () {
+      if (A.view !== 'gloss') return;
+      var g = A.gl.glossary; A.glo = A.glo || {};
+      var h = '<h2>📖 Глоссарий и сценарии</h2><div class="adm-row"><button class="chip gt-tog" data-a="gtog" type="button">' + gtLabel() + '</button><button class="btn pri" data-a="glsave" type="button">⬇️ Скачать инструкцию (.txt)</button></div><p class="muted">Всего описано кнопок: ' + g.n + '. Нажмите на название экрана, чтобы раскрыть описания кнопок.</p>';
+      h += '<h3>🎬 Сценарии</h3>' + g.scenarios.map(function (s, i) { var id = 'sc' + i, o = !!A.glo[id]; return '<button class="btn dm-sc" data-a="glopen" data-id="' + id + '" type="button">' + (o ? '▼ ' : '▶ ') + esc(s.t) + '</button>' + (o ? '<ol class="dm-ol">' + s.s.map(function (x) { return '<li>' + esc(x.t) + '</li>'; }).join('') + '</ol>' : ''); }).join('');
+      h += '<h3>🧩 Экраны и кнопки</h3>' + g.screens.map(function (s) { var o = !!A.glo[s.id]; return '<button class="btn dm-sc" data-a="glopen" data-id="' + esc(s.id) + '" type="button">' + (o ? '▼ ' : '▶ ') + esc(s.t) + ' <small>· ' + s.b.length + '</small></button>' + (o ? '<p class="muted">' + esc(s.d) + '</p>' + s.b.map(glText).join('') : ''); }).join('');
+      $('.adm-main').innerHTML = h;
+    }).catch(glFail);
+  }
+  /* ---------- v2.2.17: подчёркнутые термины глоссария, прыжок и возврат с автосохранением ---------- */
+  var GT = { rx: null, list: [], snap: null, busy: false };
+  function gtOn() { var v = ''; try { v = localStorage.getItem('ms_glterms') || ''; } catch (e) {} return v !== '0'; }
+  function gtLabel() { return '🔤 Подсветка терминов: ' + (gtOn() ? 'Вкл' : 'Выкл'); }
+  function gtBuild() {
+    if (!A || !A.gl || !A.gl.glossary || !A.gl.glossary.terms) return false;
+    if (GT.rx) return true;
+    GT.list = A.gl.glossary.terms; var parts = [];
+    GT.list.forEach(function (t, i) { parts.push('(' + t.rx + ')'); });
+    try { GT.rx = new RegExp('(?<![A-Za-zА-Яа-яЁё0-9_-])(?:' + parts.join('|') + ')', 'i'); GT.each = GT.list.map(function (t) { return new RegExp('^(?:' + t.rx + ')$', 'i'); }); } catch (e) { GT.rx = null; return false; }
+    return true;
+  }
+  function termify() {
+    if (GT.busy || !root || !A || A.view === 'demo' || A.view === 'gloss') return;
+    if (!gtOn()) return;
+    if (!A.gl) { if (!A.glTry) { A.glTry = true; loadGl().then(function () { termify(); }).catch(function () {}); } return; }
+    if (!gtBuild()) return;
+    GT.busy = true;
+    try {
+      var m = $('.adm-main'); if (!m) { GT.busy = false; return; }
+      Array.prototype.forEach.call(m.querySelectorAll('h2,h3,p.muted,.hq-b,label,.dm-note'), function (el) {
+        if (el.querySelector('.gt') || el.closest('button,.dm-wrap,textarea,select')) return;
+        var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, done = false;
+        while (!done && (n = w.nextNode())) {
+          var p = n.parentNode; if (!p || p.closest('button,textarea,select,input,a,.gt,.hq')) continue;
+          var mt = GT.rx.exec(n.nodeValue); if (!mt || !mt[0]) continue;
+          var idx = -1; for (var i = 0; i < GT.each.length; i++) if (GT.each[i].test(mt[0])) { idx = i; break; }
+          if (idx < 0) continue;
+          var r = n.splitText(mt.index); r.splitText(mt[0].length);
+          var sp = document.createElement('span'); sp.className = 'gt'; sp.setAttribute('data-a', 'gterm'); sp.setAttribute('data-i', idx); sp.setAttribute('role', 'button'); sp.setAttribute('tabindex', '0'); sp.textContent = r.nodeValue;
+          r.parentNode.replaceChild(sp, r); done = true;
+        }
+      });
+    } catch (e) {}
+    GT.busy = false;
+  }
+  function gtUnwrap() {
+    var m = $('.adm-main'); if (!m) return;
+    GT.busy = true; Array.prototype.forEach.call(m.querySelectorAll('.gt'), function (s) { var p = s.parentNode; p.replaceChild(document.createTextNode(s.textContent), s); p.normalize(); }); GT.busy = false;
+  }
+  function gtPopClose() { var p = $('#gt-pop'); if (p) p.remove(); }
+  function gtSave() {
+    var mn = $('.adm-main'), md = $('.adm-modal'), fm = document.createDocumentFragment(), fd = document.createDocumentFragment();
+    var sn = { view: A.view, main: fm, modal: fd, mcls: md ? md.className : 'adm-modal', y: mn ? mn.scrollTop : 0, my: md ? md.scrollTop : 0, wy: window.scrollY || 0, ry: root ? root.scrollTop : 0, sh: [] };
+    sn.sh = Array.prototype.map.call(document.querySelectorAll('#adm .adm-sheet'), function (e) { return e.scrollTop; });
+    while (mn && mn.firstChild) fm.appendChild(mn.firstChild);
+    while (md && md.firstChild) fd.appendChild(md.firstChild);
+    if (md) md.className = 'adm-modal';
+    GT.snap = sn;
+  }
+  function gtBar() {
+    var b = $('#gt-ret'); if (!GT.snap) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'gt-ret'; b.innerHTML = '<button class="btn pri" data-a="gback" type="button">← Вернуться к работе</button>'; root.appendChild(b); }
+  }
+  function gtJump(i, where) {
+    var t = GT.list[i]; if (!t || !A.gl) return;
+    gtPopClose(); setDrawer(false);
+    if (GT.snap) { GT.snap = null; }
+    gtSave();
+    if (where === 'demo') {
+      dmReset(); DM.sc = -1; DM.scr = t.scr; var f = glFirst(t.scr); DM.sel = f ? f.k : ''; A.view = 'demo'; draw();
+    } else {
+      A.glo = A.glo || {}; A.glo[t.scr] = true; A.view = 'gloss'; draw();
+      setTimeout(function () { var el = document.querySelector('#adm .adm-main [data-a=glopen][data-id="' + t.scr + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 80);
+    }
+    gtBar();
+  }
+  function gtBack() {
+    var sn = GT.snap; if (!sn) return; GT.snap = null; gtBar();
+    var mn = $('.adm-main'), md = $('.adm-modal'); A.view = sn.view; DM.sc = null;
+    drawDrawer();
+    if (mn) { mn.innerHTML = ''; mn.appendChild(sn.main); mn.scrollTop = sn.y; }
+    if (md) { md.innerHTML = ''; md.appendChild(sn.modal); md.className = sn.mcls; md.scrollTop = sn.my; }
+    setTimeout(function () { if (mn) mn.scrollTop = sn.y; if (md) md.scrollTop = sn.my; var sh = document.querySelectorAll('#adm .adm-sheet'); Array.prototype.forEach.call(sh, function (e, k) { e.scrollTop = sn.sh[k] || 0; }); window.scrollTo(0, sn.wy); if (root) root.scrollTop = sn.ry; }, 30);
+    toast('Вы вернулись к работе — всё на месте.', 2500);
+  }
+  function gtTog(inGl) {
+    var on = !gtOn(); try { localStorage.setItem('ms_glterms', on ? '1' : '0'); } catch (e) {}
+    if (!on) gtUnwrap(); else termify();
+    drawDrawer(); var b = document.querySelectorAll('#adm .gt-tog'); Array.prototype.forEach.call(b, function (x) { x.textContent = gtLabel(); });
+    toast(on ? '🔤 Подсветка терминов включена' : '🔤 Подсветка терминов выключена', 2000);
+  }
+  var EXT = {
+    retry: function () { retry(); },
+    gterm: function (t) {
+      var i = +t.getAttribute('data-i'), x = GT.list[i]; if (!x) return; gtPopClose();
+      var p = document.createElement('div'); p.id = 'gt-pop'; p.innerHTML = '<div class="gt-in"><b>' + esc(x.w) + '</b><p>' + esc(x.t) + '</p><button class="btn" data-a="gtdm" data-i="' + i + '" type="button">🎓 Показать в тренажёре</button><button class="btn" data-a="gtgl" data-i="' + i + '" type="button">📖 Открыть в глоссарии</button><button class="chip" data-a="gtclose" type="button">✕ Закрыть</button></div>';
+      root.appendChild(p);
+    },
+    gtdm: function (t) { gtJump(+t.getAttribute('data-i'), 'demo'); },
+    gtgl: function (t) { gtJump(+t.getAttribute('data-i'), 'gloss'); },
+    gtclose: function () { gtPopClose(); },
+    gback: function () { gtBack(); },
+    gtog: function () { gtTog(); },
+    vidup: function () { var f = $('#adm-vfile'); if (f) f.click(); },
+    viddel: function () { if (!A.ed) return; A.ed.video = ''; setVideoDraw(); },
+    vidstash: function () {
+      var el = $('#ed-vlist'); if (!el) return; el.innerHTML = '<p class="muted">⏳ Ищу видео на складе…</p>';
+      call('adm_stash').then(function (r) {
+        var vs = (r.items || []).filter(function (x) { return x.kind === 'video'; });
+        A.stVids = vs; el.innerHTML = vs.length ? vs.map(function (x) { return '<button class="chip" data-a="vidpick" data-id="' + esc(x.id) + '" type="button">🎬 Видео · ' + esc(String(x.created).slice(5, 16)) + (x.size ? ' · ' + vidMb(x.size) + ' МБ' : '') + '</button>'; }).join('') : '<p class="muted">На складе нет видео. Отправьте ролик до 19,9 МБ в закрытый канал.</p>';
+      }).catch(function (er) { el.innerHTML = '<div class="err">' + esc(msg(er)) + '</div>'; });
+    },
+    vidpick: function (t, id) { call('adm_stashVid', { id: id }).then(function (r) { if (A.ed) { A.ed.video = r.vid; setVideoDraw(); toast('✅ Видео привязано — нажмите «💾 Сохранить»', 3000); } }).catch(function (er) { toast(msg(er)); }); },
+    vtgo: function () { vidTrimGo(); },
+    vtcancel: function () { vidTrimClose(true); },
+    hq: function (t) { var b = t.parentNode && t.parentNode.nextElementSibling; if (!b || !b.classList.contains('hq-b')) return; var on = b.hasAttribute('hidden'); if (on) b.removeAttribute('hidden'); else b.setAttribute('hidden', ''); t.setAttribute('aria-expanded', on ? 'true' : 'false'); },
+    demo: function () { setDrawer(false); A.view = 'demo'; draw(); },
+    gloss: function () { setDrawer(false); A.view = 'gloss'; draw(); },
+    glopen: function (t, id) { A.glo = A.glo || {}; A.glo[id] = !A.glo[id]; drawGloss(); },
+    glsave: function () {
+      if (!A.gl) return;
+      var bl = new Blob(['﻿' + A.gl.text], { type: 'text/plain;charset=utf-8' }), u = URL.createObjectURL(bl), a = document.createElement('a');
+      a.href = u; a.download = 'инструкция_админка_Миллион_шаров.txt'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 1500);
+    },
+    dmsc: function (t, id) { dmReset(); DM.sc = +id; dmStep(); dmDraw(); },
+    dmfree: function () { dmReset(); DM.sc = -1; var s0 = A.gl.glossary.screens[0]; DM.scr = s0 ? s0.id : ''; var f = glFirst(DM.scr); DM.sel = f ? f.k : ''; dmDraw(); },
+    dmhome: function () { dmReset(); dmDraw(); },
+    dmnext: function () { var sc = A.gl.glossary.scenarios[DM.sc]; if (DM.step >= sc.s.length - 1) { dmReset(); return dmDraw(); } DM.step++; dmStep(); dmDraw(); },
+    dmprev: function () { if (DM.step > 0) { DM.step--; dmStep(); dmDraw(); } },
+    dmb: function (t) { DM.sel = t.getAttribute('data-k'); dmDraw(); },
+    dmscr: function (t, id) { DM.scr = id; DM.back = []; DM.list = false; var f = glFirst(id); DM.sel = f ? f.k : ''; dmDraw(); },
+    dmlist: function () { DM.list = !DM.list; dmDraw(); },
+    dmin: function (t, id) { if (!glScr(id)) return;
+      if (DM.sc >= 0) { var scn = A.gl.glossary.scenarios[DM.sc], cur = scn.s[DM.step], nx = scn.s[DM.step + 1]; if (nx && cur && DM.scr === cur.scr && DM.sel === cur.btn && nx.scr === id) { DM.step++; dmStep(); return dmDraw(); } }   // v2.2.17: шаг сценария происходит внутри этого окна — сразу на следующий шаг
+      DM.back.push({ scr: DM.scr, sel: DM.sel }); DM.scr = id; var f = glFirst(id); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); },
+    dmbk: function () { var p = DM.back.pop(); if (!p) return; DM.scr = p.scr; var f = glFirst(p.scr); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); }
+  };
+  window.SHARADM = { open: open, autoLogin: autoLogin };
 })();
