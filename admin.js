@@ -1,4 +1,4 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.3.1 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.3.2 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль администратора здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -150,6 +150,7 @@
   /* ---------- отрисовка ---------- */
   function draw() {
     if (!root || !A || !A.shop) return;
+    aiFloatInit();
     var dirty = A.dirty > 0;
     $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><button class="chip" data-a="exit">✕ Закрыть</button></div>';
     $('.adm-back').innerHTML = '<div class="adm-crumbs">' + '<button class="chip" data-a="home" type="button">🏠 На главную админки</button>' + '<span class="adm-live"><button class="chip" data-a="lvref" type="button">🔄 Обновить</button><span id="lv-s" class="lv">…</span></span></div>';
@@ -179,7 +180,7 @@
       '<div class="adm-dr-sec">Рабочие разделы</div>' +
       it('catalog', '🛍️ Управление каталогом') + it('ready', '⚡ Готовые наборы на витрине') + it('stash', '🖼️ Склад фото и видео') + it('stock', '📒 Книга учёта') + it('crm', '📋 Заказы • CRM и Финансы') + it('astats', '📊 Статистика') +
       '<button class="btn adm-dr-it adm-ttlbar' + (A.setOpen ? ' on' : '') + '" data-a="setbox" type="button" aria-expanded="' + !!A.setOpen + '">⚙️ Настройки сайта и доп. модули<span class="adm-bdg ttlb">' + (A.setOpen ? '▲' : '▼') + '</span></button>' +
-      (A.setOpen ? '<div class="adm-setin"><button class="btn adm-dr-it gt-tog" data-a="gtog" type="button">' + gtLabel() + '</button>' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('seo', '🚀 SEO и Продвижение') + it('aiset', '🤖 Настройка ИИ (ИИлона)') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
+      (A.setOpen ? '<div class="adm-setin"><button class="btn adm-dr-it gt-tog" data-a="gtog" type="button">' + gtLabel() + '</button><button class="btn adm-dr-it otk-tog" data-a="otktog" type="button">' + otkLabel() + '</button>' + it('filters', '🎛️ Фильтры витрины') + it('options', '➕ Дополнительные опции') + it('texts', '📝 Тексты витрины и памятки') + it('seo', '🚀 SEO и Продвижение') + it('aiset', '🤖 Настройка ИИ (ИИлона)') + ttlBox() + it('agame', '🎁 Настройка игры') + it('anews', '🛠️ Обновления админки') + '</div>' : '') +
       '<div class="adm-dr-sec">🎓 Обучение</div>' + it('demo', '🎓 Демо-тренажёр (Обучение)') + it('gloss', '📖 Глоссарий и сценарии') +
       '<div class="adm-dr-bot"><button class="btn" data-a="draftmenu">🧹 Очистить черновики</button><button class="btn" data-a="logout">🚪 Выйти</button></div>';
     root.classList.toggle('adm-dr-on', DRW);
@@ -315,6 +316,7 @@
       '<label>🎬 Видеообзор набора</label><div id="ed-video"></div><button class="btn" data-a="vidup" type="button">🎬 Загрузить видео с телефона (до 19,9 МБ)</button><input id="adm-vfile" type="file" accept="video/*" hidden><button class="chip" data-a="vidstash" type="button">🎞️ Взять видео со склада</button>' +
       '<label>🎬 Ссылка на видео (Reels / TikTok / Shorts)</label><input id="ed-vlink" data-a="vlink" type="url" inputmode="url" maxlength="300" placeholder="https://www.instagram.com/reel/…" value="' + esc(e.vlink || '') + '">' +
       '<label>Описание</label><textarea id="ed-desc" placeholder="Коротко: повод, размер, что получит покупатель">' + esc(p ? p.description : '') + '</textarea>' +
+      '<label>🔍 Поисковые запросы (SEO для Google и Яндекс)</label><textarea id="ed-seoq" placeholder="Заполняется ИИ: гелиевые шары Уральск с доставкой, фотозона на праздник…">' + esc(p ? (p.seoq || '') : '') + '</textarea><div class="muted">Скрыто с витрины: уходит только в мета-теги и микроразметку для поисковиков.</div>' +
       '<label>Состав (каждая позиция с новой строки)</label><textarea id="ed-comp" placeholder="Шары латексные — 30 шт.\nФольгированная цифра — 1 шт.\nГелий, доставка и монтаж">' + esc(p ? p.compound || '' : '') + '</textarea>' +
       '<div class="adm-two"><div><label>Цена, ₸</label><input id="ed-base" type="number" inputmode="numeric" min="0" value="' + (p ? p.base : '') + '"></div><div><label>Скидка, %</label><input id="ed-disc" type="number" inputmode="numeric" min="0" max="90" value="' + (p ? p.discount : 0) + '"></div></div><div id="ed-final" class="muted"></div>' +
       '<label>Цвет / фильтры</label><div id="ed-colors" class="chips wrap"></div><div class="adm-row"><input id="ed-newcol" placeholder="Новый цвет" maxlength="30"><button class="chip" data-a="addcol">＋</button></div>' +
@@ -365,10 +367,10 @@
     el.innerHTML = res.length ? res.map(function (r) { return '<button class="adm-pr" data-a="padd" data-id="' + esc(r[0]) + '"><span>' + esc(r[1]) + '</span><b class="' + (r[2] === 0 ? 'red' : '') + '">' + r[2] + ' шт</b></button>'; }).join('') : '<p class="muted">Не найдено в Книге учёта.</p>';
   }
   function setPayload(over) {
-    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, compound: $('#ed-comp').value, colors: e.colors, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit, filt: e.filt, opts: e.opts, video: e.video || '', vlink: (($('#ed-vlink') || {}).value !== undefined ? $('#ed-vlink').value : e.vlink || '').trim() };
+    var e = A.ed, f = { id: e.id || undefined, category: e.category, base: +$('#ed-base').value || 0, discount: +$('#ed-disc').value || 0, nid: e.nid, description: $('#ed-desc').value, seoq: (($('#ed-seoq') || {}).value || '').trim(), compound: $('#ed-comp').value, colors: e.colors, parts: e.parts, photos: e.photos, hidden: e.hidden, hit: e.hit, filt: e.filt, opts: e.opts, video: e.video || '', vlink: (($('#ed-vlink') || {}).value !== undefined ? $('#ed-vlink').value : e.vlink || '').trim() };
     return Object.assign(f, over || {});
   }
-  function setSave() {
+  function setSave0() {
     var e = A.ed, er = $('#ed-err');
     if (e.up) { er.textContent = 'Дождитесь окончания загрузки фото.'; return; }
     var b = $('#ed-save'); if (e.busy) return; e.busy = 1; lock(b); er.textContent = '';
@@ -586,6 +588,7 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для администратора (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.3.2', ['✨ Плавающая кнопка «ИИ» с чатом-наставником и вечной историей.', '🛡️ ИИ-контролёр проверяет карточку перед сохранением (можно выключить в настройках).', '🔐 Отдельный вход Создателя по нажатию на «v9o9v9a9n» в подвале.']],
     ['v2.3.1', ['🏠 Вместо «← К витрине» — кнопка «🏠 На главную админки»: из любой глубины ведёт на главный экран. «✕ Закрыть» сворачивает Админку, «🚪 Выйти» завершает сессию.','⏳ В «☰ Меню админа» — бейдж оставшегося срока сессии.','➕ Подсказка «Добавки к набору» стала кнопкой: если опций нет или все выключены, она ведёт прямо в «➕ Дополнительные опции».']],
     ['v2.3.0', ['🔐 Вход в Админку не сбрасывается: сессия хранится в памяти телефона 30 суток; при сбое связи вместо экрана пароля — «Связь моргнула — нажмите Повторить».','🌙 Исправлена читаемость в тёмной теме: карточка ИИлоны и плашка осмотра окна в тренажёре.','🔤 Подчёркнутых терминов стало 56.','➕ «Добавки к набору» работают по фото самого набора и понятно сообщают, если опций ещё нет.','🎓 Тренажёр: кнопки «← К списку сценариев», «← Предыдущий шаг», «👉 Перейти к следующему шагу →»; сценарий переименован в «Проверить и настроить ИИлону».']],
     ['v2.2.17', ['🛠️ Кнопки окна «✨ Помощь ИИ» снова работают: «Действие не распознано» больше не появляется.','🔤 Термины глоссария подчёркнуты на экранах Админки: тап — короткое объяснение и переход в «🎓 Демо-тренажёр» или «📖 Глоссарий». Перед переходом всё введённое сохраняется, «← Вернуться к работе» возвращает на то же место.','🔤 Подсветку терминов можно выключить в тренажёре, в глоссарии и в «⚙️ Настройки сайта».','🎓 В тренажёре кнопка «👉 Посмотреть, что откроется внутри» сразу ведёт на следующий шаг сценария; окно свободного осмотра получило свою подсказку.']],
@@ -1517,6 +1520,7 @@
     var optTxt = function (s) { return String(s || '').split(',').filter(Boolean).map(function (x) { return on[x] || x; }).join(', ') || '—'; }, rows = [];
     var row = function (k, lbl, was, now, off) { rows.push('<div class="box"><label class="chk"><input type="checkbox" class="aih-ck" data-k="' + k + '"' + (off ? '' : ' checked') + '> <b>' + lbl + '</b></label><div class="muted">Было:</div><div class="pre">' + esc(was || '—') + '</div><div class="muted">Стало:</div><div class="pre aih-new">' + esc(now) + '</div></div>'); };
     if (r.after.description !== undefined) row('description', 'Описание', r.before.description, r.after.description);
+    if (r.after.seoq !== undefined) row('seoq', '🔍 Поисковые запросы (SEO для Google и Яндекс)', r.before.seoq, r.after.seoq);
     if (r.after.compound !== undefined) row('compound', 'Состав', r.before.compound, r.after.compound);
     if (r.after.filt !== undefined) row('filt', 'Метки фильтра', aiFiltTxt(r.before.filt, fn), aiFiltTxt(r.after.filt, fn));
     if (r.after.price !== undefined) row('price', 'Цена, ₸ (по окончательным ценам Прайса)', H.money(r.before.price) + ' ₸', H.money(r.after.price) + ' ₸ — ' + (r.priceNote || ''), true);
@@ -1529,7 +1533,7 @@
     var h = A.aih, p = A.shop.products.filter(function (x) { return x.id === h.id; })[0]; if (!p) return; var on = {}; document.querySelectorAll('.aih-ck').forEach(function (c) { if (c.checked) on[c.getAttribute('data-k')] = 1; });
     if (!Object.keys(on).length) return closeModal();
     var filt = JSON.parse(JSON.stringify(p.filt || {})); if (on.filt) Object.keys(h.r.after.filt || {}).forEach(function (k) { filt[k] = h.r.after.filt[k]; });
-    var pl = { id: p.id, category: p.category, base: on.price ? h.r.after.price : p.base, discount: p.discount, description: on.description ? h.r.after.description : p.description, compound: on.compound ? h.r.after.compound : (p.compound || ''), colors: p.colors, parts: p.parts, photos: p.photos, hit: p.hit, hidden: p.hidden, filt: filt };
+    var pl = { id: p.id, category: p.category, base: on.price ? h.r.after.price : p.base, discount: p.discount, description: on.description ? h.r.after.description : p.description, compound: on.compound ? h.r.after.compound : (p.compound || ''), seoq: on.seoq ? h.r.after.seoq : (p.seoq || ''), colors: p.colors, parts: p.parts, photos: p.photos, hit: p.hit, hidden: p.hidden, filt: filt };
     if (on.opts) pl.opts = h.r.after.opts || '';
     lock(t, '⏳ Сохраняем…');
     call('adm_prodSave', pl).then(function () { closeModal(); return refresh(); }).then(function () { toast('✅ Применено в ЧЕРНОВИК — нажмите «🚀 Опубликовать», чтобы увидели покупатели', 5000); }).catch(function (e) { unlock(t); var el = $('#aih-err'); if (el) { el.style.display = 'block'; el.textContent = msg(e); } });
@@ -1916,5 +1920,127 @@
       DM.back.push({ scr: DM.scr, sel: DM.sel }); DM.scr = id; var f = glFirst(id); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); },
     dmbk: function () { var p = DM.back.pop(); if (!p) return; DM.scr = p.scr; var f = glFirst(p.scr); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); }
   };
-  window.SHARADM = { open: open, autoLogin: autoLogin };
+  /* ---------- v2.3.2: ИИ-контролёр (ОТК), плавающий «✨ ИИ» с вечной историей, вход Создателя ---------- */
+  function sxShow(html) { var ov = $('#sx-ov'); if (ov) ov.remove(); ov = document.createElement('div'); ov.id = 'sx-ov'; ov.className = 'sx-ov'; ov.innerHTML = '<div class="sx-in">' + html + '</div>'; root.appendChild(ov); }
+  function sxClose() { var ov = $('#sx-ov'); if (ov) ov.remove(); }
+  function otkOn() { return H.ls('otk') !== 0; }
+  function otkLabel() { return '🛡️ Проверка карточки ИИ перед публикацией: ' + (otkOn() ? 'Вкл' : 'Выкл'); }
+  EXT.otktog = function () { H.ls('otk', otkOn() ? 0 : 1); [].forEach.call(root.querySelectorAll('.otk-tog'), function (b) { b.textContent = otkLabel(); }); toast(otkOn() ? '🛡️ Проверка карточки включена.' : 'Проверка карточки выключена.'); };
+  function otkKey(x) { x = String(x).toLowerCase(); return /опечат/.test(x) ? 'typo' : /фото|изображ/.test(x) ? 'photo' : /описани|текст/.test(x) ? 'desc' : /фильтр|метк|тег/.test(x) ? 'filt' : /противореч|состав/.test(x) ? 'comp' : x.replace(/[^a-zа-яё0-9]+/g, ' ').trim(); }
+  function otkMerge(list) { var seen = {}, out = []; list.forEach(function (x) { var k = otkKey(x); if (!seen[k]) { seen[k] = 1; out.push(x); } }); return out; }
+  function otkLocal(c) {   // быстрые локальные проверки: цена, срок и название не проверяются (0 ₸ = «цена по запросу» — это норма)
+    var l = []; if (!c.photos) l.push('Нет ни одного фото.'); if (String(c.description || '').trim().length < 30) l.push('Описание слишком короткое или пустое.'); return l;
+  }
+  function setSave(skip) {
+    var e = A.ed, er = $('#ed-err');
+    if (e.up) { er.textContent = 'Дождитесь окончания загрузки фото.'; return; }
+    if (skip === true || !otkOn() || e.busy) return setSave0();
+    var b = $('#ed-save'), f = setPayload(); e.busy = 1; lock(b, '🛡️ Проверяю карточку…'); er.textContent = '';
+    var card = { base: f.base, discount: f.discount, description: f.description, compound: f.compound, colors: f.colors, filt: f.filt, photos: (f.photos || []).length, hasVideo: !!(f.video || f.vlink) };
+    var done = false;
+    function finish(r) {
+      if (done) return; done = true; clearTimeout(tm); e.busy = 0; unlock(b);
+      var loc = otkLocal(card), issues = otkMerge(loc.concat((r && r.issues) || []));
+      if ((!r || r.pass) && !loc.length) return setSave0();   // всё в порядке (или ИИ недоступен, а локальных замечаний нет) — тихо сохраняем
+      if (!issues.length && !(r && r.fix)) return setSave0();
+      A.otk = { issues: issues, tips: (r && r.tips) || [], fix: (r && r.fix) || '' };
+      var h = '<h3>🛡️ Проверка карточки</h3><p class="muted">ИИ-контролёр нашёл, что можно улучшить перед публикацией:</p><ul class="sx-l">' + issues.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        (A.otk.tips.length ? '<div class="sx-tip">💡 ' + A.otk.tips.map(esc).join('<br>💡 ') + '</div>' : '') +
+        (A.otk.fix ? '<label>Исправленное описание</label><div class="sx-fix">' + esc(A.otk.fix) + '</div>' : '') +
+        '<button class="btn" data-a="otkback" type="button">✏️ Вернуться и отредактировать</button>' + (A.otk.fix ? '<button class="btn pri" data-a="otkfix" type="button">✨ Применить исправления ИИ</button>' : '') + '<button class="btn" data-a="otkgo" type="button">🚀 Опубликовать как есть</button>';
+      sxShow(h);
+    }
+    var tm = setTimeout(function () { finish(null); }, 9000);
+    call('adm_aiCheck', { card: card }).then(finish).catch(function () { finish(null); });
+  }
+  EXT.otkback = function () { sxClose(); };
+  EXT.otkfix = function () { var f = A.otk && A.otk.fix; if (f && $('#ed-desc')) $('#ed-desc').value = f; sxClose(); toast('✨ Исправления подставлены в форму. Проверьте и нажмите «💾 Сохранить».', 6000); };
+  EXT.otkgo = function () { sxClose(); setSave(true); };
+
+  /* плавающая кнопка «✨ ИИ» и окошко чата */
+  var AIQ = ['Как добавить новый набор?', 'Как опубликовать изменения?', 'Как загрузить видео?', 'Как работает ИИ-помощь по фото?'];
+  function aiHist() { var h = H.ls('ai_chat'); return Array.isArray(h) ? h : []; }
+  function aiHistPush(r, t) { var h = aiHist(); h.push({ r: r, t: String(t).slice(0, 2000), ts: Date.now() }); if (h.length > 400) h = h.slice(-400); H.ls('ai_chat', h); }
+  function aiMsgHtml(m) { return '<div class="ai-m ' + (m.r === 'u' ? 'u' : 'a') + '">' + esc(m.t).replace(/\*\*/g, '').replace(/\n/g, '<br>') + '</div>'; }
+  function aiFabPos(fab) {
+    var pos = H.ls('ai_fab') || { s: 'r', y: 0.62 }, h = window.innerHeight, y = Math.max(8, Math.min(h - 64, Math.round(pos.y * h)));
+    fab.style.top = y + 'px'; fab.style.left = pos.s === 'l' ? '8px' : ''; fab.style.right = pos.s === 'l' ? '' : '8px';
+  }
+  function aiH() { var v = +H.ls('ai_h'); return v >= 25 && v <= 75 ? v : 35; }
+  function aiFloatInit() {
+    if (!root || root.querySelector('#ai-fab')) return;
+    var fab = document.createElement('button'); fab.id = 'ai-fab'; fab.type = 'button'; fab.className = 'ai-fab'; fab.textContent = '✨ ИИ'; fab.setAttribute('aria-label', 'ИИ-помощник Админки'); root.appendChild(fab); aiFabPos(fab);
+    var win = document.createElement('div'); win.id = 'ai-win'; win.className = 'ai-win'; win.hidden = true;
+    win.innerHTML = '<div class="ai-top" id="ai-top" title="Потяните вверх или вниз, чтобы изменить высоту"><span class="ai-grip"></span></div><div class="ai-head"><b>✨ ИИ-наставник</b><button class="chip" id="ai-clr" type="button">🗑️ Очистить</button><button class="chip" id="ai-min" type="button">Свернуть</button></div><div class="ai-body" id="ai-body"></div><div class="ai-chips" id="ai-chips"></div><div class="ai-in"><input id="ai-q" type="text" maxlength="600" placeholder="Спросите, куда нажать…" autocomplete="off"><button class="btn pri" id="ai-send" type="button">➤</button></div>';
+    root.appendChild(win);
+    var body = win.querySelector('#ai-body'), chips = win.querySelector('#ai-chips'), inp = win.querySelector('#ai-q'), busy = false;
+    function paint() {
+      var h = aiHist(); body.innerHTML = h.length ? h.map(aiMsgHtml).join('') : '<div class="ai-m a">Здравствуйте! Я подскажу по шагам, куда нажать в Админке «Миллион шаров». Спросите своими словами или выберите вопрос ниже.</div>'; body.scrollTop = body.scrollHeight;
+    }
+    function setChips(a) { chips.innerHTML = (a && a.length ? a : AIQ).map(function (x) { return '<button class="chip" type="button" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join(''); }
+    function openWin() { win.style.height = '35vh'.replace('35', aiH()); win.hidden = false; fab.hidden = true; paint(); setChips(); }
+    function closeWin() { win.hidden = true; fab.hidden = false; aiFabPos(fab); }
+    function ask(q) {
+      q = String(q || '').trim(); if (!q || busy) return; busy = true; inp.value = ''; aiHistPush('u', q); paint();
+      var wait = document.createElement('div'); wait.className = 'ai-m a'; wait.textContent = '⏳ Думаю…'; body.appendChild(wait); body.scrollTop = body.scrollHeight;
+      call('adm_aiChat', { q: q, hist: aiHist().slice(-7, -1) }).then(function (r) { aiHistPush('a', r.a); setChips(r.chips); }).catch(function (x) { aiHistPush('a', '😔 Не получилось ответить: ' + msg(x) + ' Попробуйте ещё раз.'); }).then(function () { busy = false; paint(); });
+    }
+    chips.addEventListener('click', function (e) { var q = e.target.getAttribute && e.target.getAttribute('data-q'); if (q) ask(q); });
+    win.querySelector('#ai-send').addEventListener('click', function () { ask(inp.value); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') ask(inp.value); });
+    win.querySelector('#ai-min').addEventListener('click', closeWin);
+    win.querySelector('#ai-clr').addEventListener('click', function () { H.ls('ai_chat', []); paint(); setChips(); });
+    /* высота окошка: тянем за верхнюю планку, от 25% до 70% экрана */
+    var top = win.querySelector('#ai-top'), rs = false;
+    top.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; rs = true; try { top.setPointerCapture(e.pointerId); } catch (x) {} });
+    top.addEventListener('pointermove', function (e) { if (!rs) return; var v = Math.max(25, Math.min(75, (window.innerHeight - e.clientY) / window.innerHeight * 100)); win.style.height = v + 'vh'; win.setAttribute('data-h', v); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { top.addEventListener(n, function () { if (!rs) return; rs = false; var v = +win.getAttribute('data-h'); if (v) H.ls('ai_h', Math.round(v)); }); });
+    /* перетаскивание кнопки с прилипанием к левому или правому краю */
+    var dr = null;
+    fab.addEventListener('pointerdown', function (e) { dr = { x: e.clientX, y: e.clientY, moved: false, t: fab.offsetTop, l: fab.offsetLeft }; try { fab.setPointerCapture(e.pointerId); } catch (x) {} });
+    fab.addEventListener('pointermove', function (e) {
+      if (!dr) return; var dx = e.clientX - dr.x, dy = e.clientY - dr.y; if (!dr.moved && Math.abs(dx) + Math.abs(dy) < 8) return; dr.moved = true;
+      fab.style.right = ''; fab.style.left = Math.max(0, Math.min(window.innerWidth - fab.offsetWidth, dr.l + dx)) + 'px'; fab.style.top = Math.max(8, Math.min(window.innerHeight - 56, dr.t + dy)) + 'px';
+    });
+    function endDrag() {
+      if (!dr) return; var d = dr; dr = null;
+      if (!d.moved) return openWin();
+      var cx = fab.offsetLeft + fab.offsetWidth / 2; H.ls('ai_fab', { s: cx < window.innerWidth / 2 ? 'l' : 'r', y: fab.offsetTop / window.innerHeight }); aiFabPos(fab);
+    }
+    fab.addEventListener('pointerup', endDrag); fab.addEventListener('pointercancel', function () { dr = null; aiFabPos(fab); });
+    window.addEventListener('resize', function () { if (!fab.hidden) aiFabPos(fab); });
+  }
+  /* вход Создателя: мастер-PIN (хранится только в свойствах шлюза), технические настройки и диагностика */
+  var CR = null;
+  function crCall(action, data) { return H.api(action, Object.assign({}, data || {}, { ct: CR && CR.ct })); }
+  function crMsg(e) { var m = { bad_pin: 'Неверный PIN.', no_creator_pin: 'В свойствах шлюза не задан CREATOR_PIN.', too_many: 'Слишком много попыток. Подождите 10 минут.', cr_auth: 'Вход Создателя закончился — войдите заново.' }; return (e && m[e.code]) || (typeof msg === 'function' ? msg(e) : 'Ошибка'); }
+  function crShow(html) { var ov = document.getElementById('cr-ov'); if (!ov) { ov = document.createElement('div'); ov.id = 'cr-ov'; ov.className = 'cr-ov'; document.body.appendChild(ov); } ov.innerHTML = '<div class="cr-in">' + html + '</div>'; ov.onclick = crClick; return ov; }
+  function crClose() { var ov = document.getElementById('cr-ov'); if (ov) ov.remove(); }
+  function crLogin() {
+    crShow('<h3>🔐 Вход Создателя</h3><p class="muted">Мастер-доступ экосистемы «ГИНЦ ЗКО». Введите мастер-PIN Создателя.</p><input id="cr-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Мастер-PIN"><div id="cr-err" class="adm-err"></div><button class="btn pri" data-c="go" type="button">Войти</button><button class="btn" data-c="x" type="button">Закрыть</button>');
+    var i = document.getElementById('cr-pin'); if (i) { i.focus(); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') crGo(); }); }
+  }
+  function crGo() {
+    var pin = (document.getElementById('cr-pin') || {}).value || '', er = document.getElementById('cr-err'); if (!pin) { if (er) er.textContent = 'Введите PIN.'; return; }
+    H.api('cr_login', { pin: pin }).then(function (r) { CR = { ct: r.ct }; crPanel(); }).catch(function (x) { if (er) er.textContent = crMsg(x); });
+  }
+  function crPanel(extra) {
+    crShow('<h3>🛠️ Панель Создателя</h3><p class="muted">Версия сайта: ' + esc(H.VER || 'v2.3.2') + '. Здесь технические настройки шлюза, скрытые от хозяина сайта.</p>' +
+      '<button class="btn" data-c="diag" type="button">🩺 Диагностика шлюза</button><button class="btn" data-c="exp" type="button">📦 Экспорт конфига (без секретов)</button><button class="btn" data-c="reset" type="button">♻️ Сбросить входы админов и журнал ошибок</button>' +
+      '<div id="cr-out" class="cr-out">' + (extra || '') + '</div><button class="btn" data-c="out" type="button">🚪 Выйти из режима Создателя</button>');
+  }
+  function crClick(e) {
+    var c = e.target.getAttribute && e.target.getAttribute('data-c'); if (!c) return;
+    if (c === 'x') return crClose(); if (c === 'go') return crGo();
+    if (c === 'out') { var t = CR; CR = null; if (t) H.api('cr_out', { ct: t.ct }).catch(function () {}); return crClose(); }
+    var o = document.getElementById('cr-out'), fail = function (x) { if (x && x.code === 'cr_auth') { CR = null; crLogin(); } else if (o) o.textContent = crMsg(x); };
+    if (c === 'diag') { if (o) o.textContent = '⏳ Проверяю…'; crCall('cr_diag').then(function (r) {
+      var fl = Object.keys(r.props).map(function (k) { if (k === 'ADMIN_CHATS' && (r.admins > 0 || r.props[k])) return '<li>Уведомления админов: ✅ работают (админов в таблице: ' + (r.admins || 0) + ')</li>'; return '<li>' + esc(k) + ': ' + (r.props[k] ? '✅ задано' : '⚠️ не задано') + '</li>'; }).join(''), sh = r.sheets.map(function (x) { return esc(x.name) + ' — ' + x.rows; }).join('; ');
+      if (o) o.innerHTML = '<b>Шлюз ' + esc(r.version) + '</b> • ' + esc(r.time) + ' • ' + esc(r.tz || '') + '<ul>' + fl + '</ul><div><b>Таблицы (строк):</b> ' + sh + '</div><div><b>Последняя ошибка:</b> ' + esc(r.lastErr) + '</div><div><b>Модели ИИ:</b> ' + esc((r.models || []).join(', ')) + '</div>'; }).catch(fail); }
+    if (c === 'exp') crCall('cr_export').then(function (r) { var bl = new Blob(['﻿' + JSON.stringify(r, null, 2)], { type: 'application/json;charset=utf-8' }), u = URL.createObjectURL(bl), a = document.createElement('a'); a.href = u; a.download = 'shar_config_' + r.version + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3000); if (o) o.textContent = '✅ Конфиг скачан (пароли, токены и ключи в него не входят).'; }).catch(fail);
+    if (c === 'reset') { if (o) o.innerHTML = '<b>Сбросить входы всех админов и журнал ошибок?</b><div class="muted">Администраторам придётся войти заново.</div><button class="btn" data-c="rno" type="button">Отмена</button><button class="btn pri" data-c="ryes" type="button">Да, сбросить</button>'; return; }
+    if (c === 'rno') { if (o) o.textContent = ''; return; }
+    if (c === 'ryes') crCall('cr_reset').then(function () { if (o) o.textContent = '✅ Входы админов и журнал ошибок сброшены.'; }).catch(fail);
+  }
+  window.SHARADM = { open: open, autoLogin: autoLogin, creator: crLogin };
 })();

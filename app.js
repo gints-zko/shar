@@ -2,7 +2,7 @@
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.3.1';
+  var VER = 'v2.3.2';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '', site: {} };
   var SITE_DEF = { addr: 'ул. Сарайшык, 27/1', place: 'ДК Зенит', floor: '1 этаж', hours: '09:00-22:00', rating: 4.9, rcount: 26, gis: '', gsc: '', ywm: '', domain: '', reviews: [], upsell: [{ title: 'Грузик для шара', price: 0 }, { title: 'Пакет для шаров', price: 0 }, { title: 'Обработка Hi-Float', price: 0 }, { title: 'Открытка', price: 0 }] };
   var PROJECTS = [
@@ -144,13 +144,15 @@
   }
   function applySeo(p) {
     seoBase(); var st = site(), nm = setting('shop_name') || 'Миллион шаров', url = setUrl(p), d = seoDesc(p), ti = setLabel(p) + (p.title && p.title !== setLabel(p) ? ' — ' + p.title : '') + ' • ' + nm + ', Уральск', img = photoUrl(p);
-    document.title = ti; setMeta('meta[name=description]', ['meta', { name: 'description' }], d);
+    var q = String(p.seoq || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), kw = q.join(', ');
+    if (q.length && d.length < 150) { var ad = q.slice(0, 2).join(', '); d = (d.replace(/\s+$/, '') + ' ' + ad.charAt(0).toUpperCase() + ad.slice(1) + '.').slice(0, 220); }   // поисковые запросы — только в мета-теги и микроразметку, на витрине их не видно
+    document.title = ti; setMeta('meta[name=description]', ['meta', { name: 'description' }], d); if (kw) setMeta('meta[name=keywords]', ['meta', { name: 'keywords' }], kw);
     setMeta('meta[property="og:title"]', ['meta', { property: 'og:title' }], ti); setMeta('meta[property="og:description"]', ['meta', { property: 'og:description' }], d);
     setMeta('meta[property="og:url"]', ['meta', { property: 'og:url' }], url); setMeta('meta[property="og:type"]', ['meta', { property: 'og:type' }], 'product');
     if (img) setMeta('meta[property="og:image"]', ['meta', { property: 'og:image' }], img);
     setMeta('link[rel=canonical]', ['link', { rel: 'canonical' }, 'href'], url);
     var ld = { '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: d, sku: String(p.id), brand: { '@type': 'Brand', name: nm } };
-    if (img) ld.image = [img];
+    if (img) ld.image = [img]; if (kw) ld.keywords = kw;
     if (p.price > 0) ld.offers = { '@type': 'Offer', priceCurrency: 'KZT', price: String(Math.round(p.price)), availability: 'https://schema.org/InStock', url: url };
     if (+st.rcount > 0 && +st.rating > 0) ld.aggregateRating = { '@type': 'AggregateRating', ratingValue: +st.rating, reviewCount: +st.rcount };
     setLd('ld-prod', ld);
@@ -158,7 +160,7 @@
   function resetSeo() {
     if (SEO0) { document.title = SEO0.title; setMeta('meta[name=description]', ['meta', { name: 'description' }], SEO0.desc); }
     ['og:title', 'og:description', 'og:url', 'og:type', 'og:image'].forEach(function (k) { var e = document.head.querySelector('meta[property="' + k + '"]'); if (e) e.remove(); });
-    var cn = document.head.querySelector('link[rel=canonical]'); if (cn) cn.remove(); setLd('ld-prod', null);
+    var cn = document.head.querySelector('link[rel=canonical]'); if (cn) cn.remove(); var kk = document.head.querySelector('meta[name=keywords]'); if (kk) kk.remove(); setLd('ld-prod', null);
   }
   function setting(k) { return (S.shop && S.shop.settings && S.shop.settings[k]) || ''; }
   function waNum() { return normPhone(setting('whatsapp')) || CFG.wa; }
@@ -1295,6 +1297,17 @@
     document.addEventListener('pointerdown', function (e) { var v = e.target.closest && e.target.closest('.vtag'); if (!v) return; stop(); T = setTimeout(function () { T = null; openAdmin(); }, 2000); });
     ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(function (n) { document.addEventListener(n, stop, true); });
     document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.vtag')) e.preventDefault(); });
+    /* вход № 2 (Создатель экосистемы): нажатие на «v9o9v9a9n» в едином подвале открывает окно мастер-PIN */
+    function openCreator() {
+      if (window.SHARADM) return window.SHARADM.creator();
+      var sc = document.createElement('script'); sc.src = 'admin.js?v=' + VER; sc.onload = function () { if (window.SHARADM) window.SHARADM.creator(); }; document.head.appendChild(sc);
+    }
+    var crTaps = [];   /* тройной быстрый тап (3 нажатия за 1,5 сек), чтобы случайный клик не открывал окно PIN */
+    document.addEventListener('click', function (e) {
+      if (!(e.target.closest && e.target.closest('[data-act=creator]'))) return; e.preventDefault();
+      var t = Date.now(); crTaps = crTaps.filter(function (x) { return t - x < 1500; }); crTaps.push(t);
+      if (crTaps.length >= 3) { crTaps = []; openCreator(); }
+    });
   })();
   function openAdmin() {
     if (window.SHARADM) return window.SHARADM.open();
