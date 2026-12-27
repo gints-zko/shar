@@ -2,7 +2,7 @@
    Всё содержимое приходит из Google Таблицы через шлюз; в памяти телефона хранятся избранное, корзина, черновик заказа, тема и кэш каталога. */
 (function () {
   'use strict';
-  var VER = 'v2.3.2';
+  var VER = 'v2.3.3';
   var CFG = { gateway: '', booking: 'https://gints-zko.github.io/zko/', wa: '77774784418', apk: '', site: {} };
   var SITE_DEF = { addr: 'ул. Сарайшык, 27/1', place: 'ДК Зенит', floor: '1 этаж', hours: '09:00-22:00', rating: 4.9, rcount: 26, gis: '', gsc: '', ywm: '', domain: '', reviews: [], upsell: [{ title: 'Грузик для шара', price: 0 }, { title: 'Пакет для шаров', price: 0 }, { title: 'Обработка Hi-Float', price: 0 }, { title: 'Открытка', price: 0 }] };
   var PROJECTS = [
@@ -1202,7 +1202,7 @@
       case 'prizex': S.prize = null; ls('prize', null); return render();
       case 'privacy': e.preventDefault(); return showPolicy();
       case 'admin': e.preventDefault(); return;   // v2.2.4: вход только по удержанию 2 сек
-      case 'aimorev': case 'aichip': case 'aiopen': case 'aiclose': case 'aimode': case 'aiq': case 'aifind': case 'aiadd': case 'aigo': case 'aiview': case 'aisendmsg': case 'aisend': case 'aireset': case 'airesume': e.preventDefault(); return aiAct(act, t, id);
+      case 'aimorev': case 'aipop': case 'aisim': case 'aichip': case 'aiopen': case 'aiclose': case 'aimode': case 'aiq': case 'aifind': case 'aiadd': case 'aigo': case 'aiview': case 'aisendmsg': case 'aisend': case 'aireset': case 'airesume': e.preventDefault(); return aiAct(act, t, id);
       case 'ppclose': var pb = t.closest('.pp-lb'); if (pb) pb.remove(); return;
       case 'ppdel': var df = $('#ppdelf'); if (df) { df.hidden = !df.hidden; if (!df.hidden) { var pi = $('#pp_phone'); if (pi) pi.focus(); } } return;
       case 'ppdelsend': return sendDelReq(t);
@@ -1305,8 +1305,8 @@
     var crTaps = [];   /* тройной быстрый тап (3 нажатия за 1,5 сек), чтобы случайный клик не открывал окно PIN */
     document.addEventListener('click', function (e) {
       if (!(e.target.closest && e.target.closest('[data-act=creator]'))) return; e.preventDefault();
-      var t = Date.now(); crTaps = crTaps.filter(function (x) { return t - x < 1500; }); crTaps.push(t);
-      if (crTaps.length >= 3) { crTaps = []; openCreator(); }
+      var t = Date.now(); crTaps = crTaps.filter(function (x) { return t - x < 2000; }); crTaps.push(t);
+      if (crTaps.length >= 5) { crTaps = []; openCreator(); }
     });
   })();
   function openAdmin() {
@@ -1430,15 +1430,27 @@
   function aiLocalAnswer(text, qo) {   // подбор из каталога без ИИ: по SEO-паспорту, с анти-конфликтами; запоминаем показанное для «Ещё варианты?»
     var q = qo || aiParse(text), res = aiQuick(q, 400) || [], first = res.slice(0, 3);
     AIW.q = q; AIW.lastText = text; AIW.seen = {}; aiRemember(first);
-    AIW.msgs.push(first.length ? { role: 'model', text: AI_YES[Math.floor(Math.random() * AI_YES.length)], products: first.map(function (p) { return { id: p.id }; }), quick: true } : { role: 'model', text: 'Точных совпадений в каталоге нет 🙈 Уточните пожелание или напишите мастеру — подскажем и сделаем под заказ.', handoff: true, wish: text, quick: true });
+    if (!first.length) return aiNear('sim');
+    AIW.msgs.push(first.length ? { role: 'model', text: aiNote(AI_YES[Math.floor(Math.random() * AI_YES.length)]), products: first.map(function (p) { return { id: p.id }; }), quick: true } : { role: 'model', text: 'Точных совпадений в каталоге нет 🙈 Уточните пожелание или напишите мастеру — подскажем и сделаем под заказ.', handoff: true, wish: text, quick: true });
+  }
+  var AI_NOTE = ' 🎨 Кстати, любой понравившийся набор можно собрать в нужной цветовой гамме и с вашей надписью.';
+  function aiNote(t) { if (AIW && !AIW.noted) { AIW.noted = 1; return t + AI_NOTE; } return t; }
+  function aiNear(kind) {   // точных совпадений нет: не обрываем диалог, предлагаем 2–3 близкие или популярные наборы
+    var seen = AIW.seen = AIW.seen || {}, all = ((S.shop && S.shop.products) || []).slice(), last = null;
+    (AIW.msgs || []).forEach(function (m) { (m.products || []).forEach(function (c) { last = prod(c.id) || last; }); });
+    all.sort(function (p, q) { return (q.hit ? 1 : 0) - (p.hit ? 1 : 0); });
+    var pool = all.filter(function (p) { return !seen[p.id]; }); if (kind === 'sim' && last) { var same = pool.filter(function (p) { return p.category === last.category; }); if (same.length) pool = same; }
+    if (!pool.length) { seen = AIW.seen = {}; pool = all; if (kind === 'sim' && last) { var s2 = pool.filter(function (p) { return p.id !== last.id && p.category === last.category; }); if (s2.length) pool = s2; } }
+    var pick = pool.slice(0, 3); aiRemember(pick);
+    AIW.msgs.push({ role: 'model', text: pick.length ? 'Точных совпадений больше нет, но вот ' + (kind === 'pop' ? 'самые популярные' : 'близкие по стилю') + ' наборы 💫 Любой можно собрать в нужной цветовой гамме и с вашей надписью.' : 'Пока в каталоге больше нет наборов, но мастер соберёт особенный под заказ.', products: pick.map(function (p) { return { id: p.id }; }), quick: true, near: true, wish: AIW.lastText || '' });
   }
   function aiMoreIntent(t) { return t.length <= 30 && /^\s*(покажи\s+)?(ещ[её]|другие)(\s+вариант\S*)?\s*[?!.]*\s*$/i.test(t); }
   function aiMoreVariants() {   // «🔁 Ещё варианты?»: следующие подходящие наборы по ТОМУ ЖЕ запросу, уже показанные пропускаем
     var q = AIW.q || aiParse(AIW.lastText || ''); AIW.q = q;
     var seen = AIW.seen = AIW.seen || {}, all = aiQuick(q, 400), nx = all.filter(function (p) { return !seen[p.id]; });
-    if (!nx.length) { AIW.msgs.push({ role: 'model', text: all.length ? 'Это уже все подходящие наборы по вашему запросу — больше в каталоге нет 🙈 Хотите, мастер сделает особенный под заказ?' : 'По этому запросу в каталоге пока пусто 🙈 Напишите мастеру — придумаем и сделаем под заказ.', handoff: true, wish: AIW.lastText || '', quick: true }); return; }
+    if (!nx.length) return aiNear('sim');
     var pick = nx.slice(0, 3); aiRemember(pick);
-    AIW.msgs.push({ role: 'model', text: 'Нашла ещё варианты по тому же запросу 💫', products: pick.map(function (p) { return { id: p.id }; }), quick: true });
+    AIW.msgs.push({ role: 'model', text: aiNote('Нашла ещё варианты по тому же запросу 💫'), products: pick.map(function (p) { return { id: p.id }; }), quick: true });
   }
   var AI_SIGN = {
     b: ['С днём рождения! Пусть жизнь будет яркой, как воздушные шарики, а мечты взлетают выше облаков 🎈', 'Поздравляю с днём рождения! Желаю море улыбок, тёплых объятий и чудес — каждый день!', 'С праздником! Пусть сегодня сбудется всё, о чём мечтается, а на торте свечи задует самое счастливое желание 🎂'],
@@ -1478,10 +1490,10 @@
   function aiBodyHTML() {
     var lastP = -1; AIW.msgs.forEach(function (m, i) { if (m.products && m.products.length) lastP = i; });
     var h = '<div class="aichipbar">' + aiChipBarHTML() + '</div><div class="aibody" id="aibody">';
-    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Я ИИлона, ИИ-декоратор студии «Миллион шаров» 👩🏻‍🎨 Подберу шарики для праздника и подскажу, какие цвета дружат между собой 💖 Нажмите подсказку сверху или просто напишите, какой праздник и для кого, — я всё найду!</div>') +
+    h += '<div class="aimsgs">' + (AIW.msgs.length ? '' : '<div class="aim bot">Здравствуйте! Я ИИлона, ИИ-декоратор студии «Миллион шаров» 👩🏻‍🎨 Подберу шарики для праздника и подскажу, какие цвета дружат между собой 💖 Нажмите подсказку сверху или просто напишите, какой праздник и для кого, — я всё найду! 🎨 Любой понравившийся набор можно собрать в нужной цветовой гамме и с вашей надписью.</div>') +
       AIW.msgs.map(function (m, mi) {
         var x = '<div class="aim ' + (m.role === 'user' ? 'usr' : 'bot') + '">' + esc(m.text) + '</div>';
-        if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('') + (mi === lastP && !AIW.busy ? '<div class="aimore"><button class="chip" data-act="aimorev" type="button">🔁 Ещё варианты?</button></div>' : '');
+        if (m.products && m.products.length) x += m.products.map(function (c) { var p = prod(c.id); return p ? aiCardHTML(p) : ''; }).join('') + (mi === lastP && !AIW.busy ? (m.near ? '<div class="aimore"><button class="chip" data-act="aipop" type="button">✨ Показать популярные</button><button class="chip" data-act="aisim" type="button">🎲 Похожие варианты</button></div>' + aiWaHTML('Здравствуйте! Хочу набор шаров: ' + (m.wish || aiWish() || 'нужна консультация')) : '<div class="aimore"><button class="chip" data-act="aimorev" type="button">🔁 Ещё варианты?</button></div>') : '');
         if (m.handoff) x += '<div class="aic"><small>Это лучше обсудить напрямую с менеджером (администратором).</small>' + aiWaHTML('Здравствуйте! Хочу индивидуальный заказ: ' + (m.wish || aiWish() || 'нужна консультация')) + '</div>';
         return x;
       }).join('') + (AIW.busy ? '<div class="aim bot aiwait">⏳ Подбираю лучшие наборы...</div>' : '') + '</div>' + (AIW.order ? aiOrderHTML(AIW.order) : aiResumeHTML()) +
@@ -1571,7 +1583,7 @@
       if (!r || !r.reply) { done = false; return fallback(); }
       var q = plain ? aiParse(shown) : (AIW.q || {}), pr = (r.products || []).filter(function (x) { var p = prod(x.id); return p && aiAllowed(q.wc, q.oc, passOf(p)); });   // анти-конфликты и на клиенте
       AIW.busy = false; if (plain) { AIW.q = q; AIW.lastText = shown; AIW.seen = {}; } aiRemember(pr.map(function (x) { return prod(x.id); }));
-      AIW.msgs.push({ role: 'model', text: r.reply, products: pr, handoff: !!r.handoff, wish: aiWish() });
+      AIW.msgs.push({ role: 'model', text: pr.length ? aiNote(r.reply) : r.reply, products: pr, handoff: !!r.handoff, wish: aiWish() });
       if (r.want_order && pr.length) AIW.order = { ids: pr.map(function (x) { return x.id; }), name: '', phone: '', kind: 'pickup', address: '', date: '', time: '', wish: aiWish() };
       aiDraw();
     }, function () { fallback(); });
@@ -1590,6 +1602,7 @@
     if (!AIW) return;
     if (act === 'aireset') { if (AIW.msgs.length && !confirm('Начать новый диалог? Текущий подбор будет очищен.')) return; AIW.msgs = []; AIW.order = null; AIW.res = null; AIW.sent = false; AIW.saved = false; AIW.resumed = false; AIW.err = ''; ls('aichat', null); return aiDraw(); }
     if (act === 'airesume') { var lp = aiLastIds(); if (!lp) return; AIW.order = { ids: lp.map(function (x) { return x.id; }), name: '', phone: '', kind: 'pickup', address: '', date: '', time: '', wish: aiWish() }; return aiDraw(); }
+    if (act === 'aipop' || act === 'aisim') { if (AIW && !AIW.busy) { AIW.msgs.push({ role: 'user', text: act === 'aipop' ? 'Показать популярные' : 'Похожие варианты' }); aiNear(act === 'aipop' ? 'pop' : 'sim'); aiDraw(); } return; }
     if (act === 'aimorev') { if (AIW && !AIW.busy) { AIW.msgs.push({ role: 'user', text: 'Ещё варианты?' }); aiMoreVariants(); aiDraw(); } return; }
     if (act === 'aichip') { var cid = t.getAttribute('data-c'); return cid ? aiChipClick(cid) : aiChipRun(t.getAttribute('data-t')); }
     if (act === 'aiq') { var k = t.getAttribute('data-k'); AIW.q[k] = AIW.q[k] === id ? '' : id; return aiDraw(); }

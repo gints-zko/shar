@@ -1,4 +1,4 @@
-/* Миллион шаров • Уральск — «Режим администратора» v2.3.2 (модуль admin.js).
+/* Миллион шаров • Уральск — «Режим администратора» v2.3.3 (модуль admin.js).
    Визуальный редактор витрины по этажам, наборы, фото в чат бота, черновик и публикация, «Книга учёта»,
    левая шторка «☰ Меню админа», безопасная очистка черновиков, «Управление каталогом».
    Сессия 12 часов хранится в localStorage (переживает перезапуск iPhone-приложения). Пароль администратора здесь НЕ хранится: он проверяется только на сервере (шлюз). Вход открывается долгим удержанием на плашке версии. */
@@ -133,7 +133,7 @@
   }
   function baseLoad() {
     return call('adm_state').then(function (r) {
-      A.shop = r.shop; A.dirty = r.dirty; A.deficit = r.deficit || []; A.nextSet = r.next_set; A.nextPhoto = r.next_photo; A.stockN = r.stock_n; A.pubAt = r.pub_at;
+      A.shop = r.shop; A.dirty = r.dirty; A.qn = r.qn; A.deficit = r.deficit || []; A.nextSet = r.next_set; A.nextPhoto = r.next_photo; A.stockN = r.stock_n; A.pubAt = r.pub_at;
       if (!A.shown) { A.shown = true; A.hide = false; }
     });
   }
@@ -152,8 +152,9 @@
     if (!root || !A || !A.shop) return;
     aiFloatInit();
     var dirty = A.dirty > 0;
-    $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">☰ Меню админа' + (dirty ? '<i class="adm-dot" title="Есть неопубликованные правки"></i>' : '') + '</button><b class="adm-title">🛠️ Админка</b><button class="chip" data-a="exit">✕ Закрыть</button></div>';
-    $('.adm-back').innerHTML = '<div class="adm-crumbs">' + '<button class="chip" data-a="home" type="button">🏠 На главную админки</button>' + '<span class="adm-live"><button class="chip" data-a="lvref" type="button">🔄 Обновить</button><span id="lv-s" class="lv">…</span></span></div>';
+    var n = A.qn != null ? A.qn : (dirty ? 1 : 0);
+    $('.adm-top').innerHTML = '<div class="adm-bar1"><button class="chip adm-menu" data-a="drawer" aria-label="Открыть меню админа">≡ Меню админа</button><b class="adm-title">🛠️ Админка</b><button class="chip adm-x" data-a="exit">✕ Закрыть</button></div>';
+    $('.adm-back').innerHTML = '<div class="adm-bar2"><button class="chip adm-home" data-a="home" type="button">🏠 Главная</button><button class="adm-q' + (n > 0 ? ' on' : '') + '" data-a="dirtyq" type="button" title="Очередь неопубликованных правок">⏳ ' + n + '</button><span class="adm-r2"><button class="adm-rf" data-a="lvref" type="button" aria-label="Обновить">🔄</button><span id="lv-s" class="lv">…</span></span></div>';
     liveSet(A.lvOk !== false, A.lvTxt || '');
     drawDrawer();
     drawBanner();
@@ -324,7 +325,7 @@
       '<label>🔗 Штучные позиции из Книги учёта</label><div id="ed-parts" class="chips wrap"></div><input id="ed-pq" type="search" placeholder="Поиск позиции по первым буквам" autocomplete="off"><div id="ed-pres"></div>' +
       '<div class="adm-row"><button class="chip" data-a="svis" id="ed-vis"></button><button class="chip" data-a="shit" id="ed-hit"></button></div>' +
       '<div id="ed-err" class="adm-err"></div><button class="btn pri" data-a="ssave" id="ed-save">💾 Сохранить</button>' + (p ? '<button class="btn" data-a="sdup" type="button">📋 Дублировать товар</button><button class="btn ai-btn" data-a="aihelp" data-id="' + esc(p.id) + '" type="button">✨ Помощь ИИ</button><button class="btn" data-a="airedo" data-id="' + esc(p.id) + '" type="button">🔄 Переразобрать набор</button>' : '') + '<button class="btn" data-a="mclose">Закрыть</button>');
-    setPhotosDraw(); setVideoDraw(); setColorsDraw(); setFiltDraw(); setOptsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw();
+    setPhotosDraw(); setVideoDraw(); setColorsDraw(); setFiltDraw(); setOptsDraw(); setPartsDraw(); setVisDraw(); setFinalDraw(); taInit();
   }
   function setPhotosDraw() {
     var e = A.ed, el = $('#ed-photos'); if (!el) return;
@@ -588,6 +589,7 @@
 
   /* ---------- «🛠️ Обновления админки» — техническое для администратора (посетителям не показывается) ---------- */
   var ADM_NEWS = [
+    ['v2.3.3', ['🧭 Двухэтажная шапка: «≡ Меню админа», «🛠️ Админка», «✕ Закрыть»; ниже «🏠 Главная», оранжевый «⏳ N», «🔄» и светофор со словами.', '☑️ В очереди правок у каждого набора галочка и «🚀 Опубликовать выбранные».', '📝 Поля «Описание», «Поисковые запросы», «Состав» сами подбирают высоту; справа «▲ Свернуть».', '👩🏻‍🎨 ИИлона напоминает про цветовую гамму и надпись, а когда точных вариантов нет — предлагает близкие и популярные наборы.', '🔐 Вход Создателя — 5 быстрых тапов за 2 секунды.']],
     ['v2.3.2', ['✨ Плавающая кнопка «ИИ» с чатом-наставником и вечной историей.', '🛡️ ИИ-контролёр проверяет карточку перед сохранением (можно выключить в настройках).', '🔐 Отдельный вход Создателя по нажатию на «v9o9v9a9n» в подвале.']],
     ['v2.3.1', ['🏠 Вместо «← К витрине» — кнопка «🏠 На главную админки»: из любой глубины ведёт на главный экран. «✕ Закрыть» сворачивает Админку, «🚪 Выйти» завершает сессию.','⏳ В «☰ Меню админа» — бейдж оставшегося срока сессии.','➕ Подсказка «Добавки к набору» стала кнопкой: если опций нет или все выключены, она ведёт прямо в «➕ Дополнительные опции».']],
     ['v2.3.0', ['🔐 Вход в Админку не сбрасывается: сессия хранится в памяти телефона 30 суток; при сбое связи вместо экрана пароля — «Связь моргнула — нажмите Повторить».','🌙 Исправлена читаемость в тёмной теме: карточка ИИлоны и плашка осмотра окна в тренажёре.','🔤 Подчёркнутых терминов стало 56.','➕ «Добавки к набору» работают по фото самого набора и понятно сообщают, если опций ещё нет.','🎓 Тренажёр: кнопки «← К списку сценариев», «← Предыдущий шаг», «👉 Перейти к следующему шагу →»; сценарий переименован в «Проверить и настроить ИИлону».']],
@@ -793,11 +795,17 @@
       case 'shit': ed.hit = !ed.hit; return setVisDraw();
       case 'ssave': return setSave();
       case 'publish': setDrawer(false); return publishAsk(t);
-      case 'pubback': closeModal(); return;
+      case 'pubback': A.pubOnly = null; closeModal(); return;
       case 'pubgo':
         t.disabled = true; t.textContent = '⏳ Публикуем…';
-        call('adm_publish').then(function () { closeModal(); toast('✅ Опубликовано — покупатели видят новую витрину'); return refresh(); }).then(function () { return H.loadShop().then(function () { H.render(); }); }).catch(function (x) { t.disabled = false; toast(msg(x)); }); return;
+        call('adm_publish', A.pubOnly ? { only: A.pubOnly } : undefined).then(function () { var part = !!A.pubOnly; A.pubOnly = null; A.qsel = {}; closeModal(); toast(part ? '✅ Опубликовано выбранное — остальное осталось в черновике' : '✅ Опубликовано — покупатели видят новую витрину'); return refresh(); }).then(function () { return H.loadShop().then(function () { H.render(); }); }).catch(function (x) { t.disabled = false; toast(msg(x)); }); return;
       case 'dirtyq': setDrawer(false); return queueOpen();
+      case 'qsel': A.qsel = A.qsel || {}; A.qsel[t.getAttribute('data-k') + ':' + id] = !!t.checked; return;
+      case 'qpub': var ql = (A.queue && A.queue.items) || [], on = ql.filter(function (x) { return (A.qsel || {})[x.kind + ':' + x.id] !== false; });
+        if (!on.length) return toast('Отметьте хотя бы один набор');
+        if (on.length === ql.length) return publishAsk(t);
+        A.pubOnly = on.map(function (x) { return x.kind + ':' + x.id; });
+        modal('<h2>🚀 Опубликовать выбранные?</h2><p>Будет опубликовано: <b>' + on.length + ' из ' + ql.length + '</b>. Остальные останутся в черновике.</p><button class="btn pri" data-a="pubgo" type="button">✅ Да, опубликовать</button><button class="btn" data-a="pubback" type="button">Отмена</button>'); return;
       case 'qedit': return setEditor(id, false);
       case 'qdel': return queueDel(t.getAttribute('data-k'), id);
       case 'qadd': closeModal(); A.ed = null; return setEditor('', true);
@@ -1151,13 +1159,13 @@
     call('adm_queue').then(function (r) { A.queue = r; queueDraw(); }).catch(function (x) { var b = $('#q-body'); if (b) b.innerHTML = '<div class="err">' + esc(msg(x)) + '</div>'; });
   }
   function queueDraw() {
-    var b = $('#q-body'); if (!b || !A.queue) return; var r = A.queue, OPS = { 'new': '🆕 Новый', edit: '✏️ Изменён', del: '🗑️ Удалён' };
+    var b = $('#q-body'); if (!b || !A.queue) return; A.qsel = A.qsel || {}; A.qn = A.queue.items.length; var r = A.queue, OPS = { 'new': '🆕 Новый', edit: '✏️ Изменён', del: '🗑️ Удалён' };
     b.innerHTML = (r.items.length ? r.items.map(function (x) {
-      return '<div class="box q-it"><div class="q-ph"' + (x.ph ? ' data-fid="' + esc(x.ph) + '"' : '') + '>' + (x.ph ? '' : (x.kind === 'c' ? '🗂️' : '🎈')) + '</div><div class="q-bd"><b>' + (x.kind === 'c' ? '🗂️ ' : '🎈 ') + esc(x.title) + '</b> · ' + OPS[x.op] + (x.what.length ? '<div class="muted">Что: ' + esc(x.what.join(', ')) + '</div>' : '') +
+      return '<div class="box q-it"><label class="q-ck"><input type="checkbox" data-a="qsel" data-k="' + x.kind + '" data-id="' + esc(x.id) + '"' + (A.qsel[x.kind + ':' + x.id] === false ? '' : ' checked') + '></label><div class="q-ph"' + (x.ph ? ' data-fid="' + esc(x.ph) + '"' : '') + '>' + (x.ph ? '' : (x.kind === 'c' ? '🗂️' : '🎈')) + '</div><div class="q-bd"><b>' + (x.kind === 'c' ? '🗂️ ' : '🎈 ') + esc(x.title) + '</b> · ' + OPS[x.op] + (x.what.length ? '<div class="muted">Что: ' + esc(x.what.join(', ')) + '</div>' : '') +
         '<div class="adm-row">' + (x.op !== 'del' && x.kind === 'p' ? '<button class="chip" data-a="qedit" data-id="' + esc(x.id) + '" type="button">✏️ Редактировать / дополнить</button>' : '') + '<button class="chip danger" data-a="qdel" data-k="' + x.kind + '" data-id="' + esc(x.id) + '" type="button">🗑️ Удалить из очереди</button></div></div></div>';
     }).join('') : '<p class="muted">Правок по наборам и разделам нет.</p>') +
       (r.counter > r.items.length ? '<p class="muted">Есть и другие правки (фильтры, тексты, настройки): ' + (r.counter - r.items.length) + '.</p>' : '') +
-      '<button class="btn" data-a="qadd" type="button">➕ Добавить ещё</button><button class="btn pri" data-a="publish" type="button">🚀 Опубликовать изменения</button>';
+      '<button class="btn" data-a="qadd" type="button">➕ Добавить ещё</button><button class="btn pri" data-a="qpub" type="button">🚀 Опубликовать выбранные</button><button class="btn" data-a="publish" type="button">🚀 Опубликовать всё</button><small class="muted">Снимите галочку с недоделанного набора — он останется в черновике и на витрину не попадёт.</small>';
     H.hydrate();
   }
   function queueDel(k, id) {
@@ -1165,6 +1173,7 @@
     call('adm_queueRevert', { kind: k, id: id }).then(function () { return refresh(); }).then(function () { return call('adm_queue'); }).then(function (r) { A.queue = r; queueDraw(); }).catch(function (x) { toast(msg(x)); });
   }
   function publishAsk(t) {
+    A.pubOnly = null;
     modal('<h2>🚀 Опубликовать изменения на живом сайте?</h2><p>Будет опубликовано правок: <b>' + (A.dirty || 0) + ' шт.</b></p><button class="btn pri" data-a="pubgo" type="button">✅ Да, опубликовать</button><button class="btn" data-a="pubback" type="button">← Вернуться и проверить</button>');
   }
 
@@ -1189,7 +1198,7 @@
       });
     });
   }
-  function liveSet(ok, txt) { if (A) { A.lvOk = ok; A.lvTxt = txt; } var el = $('#lv-s'); if (el) { el.className = 'lv ' + (ok ? 'ok' : 'bad'); el.textContent = (ok ? '🟢 В сети' : '🔴 Нет связи') + (txt ? ' · ' + txt : ''); } }
+  function liveSet(ok, txt) { if (A) { A.lvOk = ok; A.lvTxt = txt; } var el = $('#lv-s'); if (el) { el.className = 'lv ' + (ok ? 'ok' : 'bad'); el.textContent = !ok ? '🔴 Нет связи' : (/обновл|провер/i.test(txt || '') ? '🟡 Проверка' : '🟢 В сети'); } }
   function live(view, fn) {
     clearTimeout(A.lvT); A.lvFn = fn; A.lvV = view; var n = 0;
     (function go() {
@@ -1920,7 +1929,7 @@
       DM.back.push({ scr: DM.scr, sel: DM.sel }); DM.scr = id; var f = glFirst(id); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); },
     dmbk: function () { var p = DM.back.pop(); if (!p) return; DM.scr = p.scr; var f = glFirst(p.scr); DM.sel = DM.sc === -1 ? (f ? f.k : '') : ''; dmDraw(); }
   };
-  /* ---------- v2.3.2: ИИ-контролёр (ОТК), плавающий «✨ ИИ» с вечной историей, вход Создателя ---------- */
+  /* ---------- v2.3.3: ИИ-контролёр (ОТК), плавающий «✨ ИИ» с вечной историей, вход Создателя ---------- */
   function sxShow(html) { var ov = $('#sx-ov'); if (ov) ov.remove(); ov = document.createElement('div'); ov.id = 'sx-ov'; ov.className = 'sx-ov'; ov.innerHTML = '<div class="sx-in">' + html + '</div>'; root.appendChild(ov); }
   function sxClose() { var ov = $('#sx-ov'); if (ov) ov.remove(); }
   function otkOn() { return H.ls('otk') !== 0; }
@@ -1954,7 +1963,7 @@
     call('adm_aiCheck', { card: card }).then(finish).catch(function () { finish(null); });
   }
   EXT.otkback = function () { sxClose(); };
-  EXT.otkfix = function () { var f = A.otk && A.otk.fix; if (f && $('#ed-desc')) $('#ed-desc').value = f; sxClose(); toast('✨ Исправления подставлены в форму. Проверьте и нажмите «💾 Сохранить».', 6000); };
+  EXT.otkfix = function () { var f = A.otk && A.otk.fix; if (f && $('#ed-desc')) $('#ed-desc').value = f; taAll(); sxClose(); toast('✨ Исправления подставлены в форму. Проверьте и нажмите «💾 Сохранить».', 6000); };
   EXT.otkgo = function () { sxClose(); setSave(true); };
 
   /* плавающая кнопка «✨ ИИ» и окошко чата */
@@ -2025,7 +2034,7 @@
     H.api('cr_login', { pin: pin }).then(function (r) { CR = { ct: r.ct }; crPanel(); }).catch(function (x) { if (er) er.textContent = crMsg(x); });
   }
   function crPanel(extra) {
-    crShow('<h3>🛠️ Панель Создателя</h3><p class="muted">Версия сайта: ' + esc(H.VER || 'v2.3.2') + '. Здесь технические настройки шлюза, скрытые от хозяина сайта.</p>' +
+    crShow('<h3>🛠️ Панель Создателя</h3><p class="muted">Версия сайта: ' + esc(H.VER || 'v2.3.3') + '. Здесь технические настройки шлюза, скрытые от хозяина сайта.</p>' +
       '<button class="btn" data-c="diag" type="button">🩺 Диагностика шлюза</button><button class="btn" data-c="exp" type="button">📦 Экспорт конфига (без секретов)</button><button class="btn" data-c="reset" type="button">♻️ Сбросить входы админов и журнал ошибок</button>' +
       '<div id="cr-out" class="cr-out">' + (extra || '') + '</div><button class="btn" data-c="out" type="button">🚪 Выйти из режима Создателя</button>');
   }
@@ -2042,5 +2051,17 @@
     if (c === 'rno') { if (o) o.textContent = ''; return; }
     if (c === 'ryes') crCall('cr_reset').then(function () { if (o) o.textContent = '✅ Входы админов и журнал ошибок сброшены.'; }).catch(fail);
   }
+  /* v2.3.3: автовысота длинных полей формы и кнопка «▲ Свернуть» */
+  var GROW = ['ed-desc', 'ed-seoq', 'ed-comp'];
+  function taFit(el) { if (!el) return; el.style.overflow = 'hidden'; el.style.resize = 'none'; el.style.height = 'auto'; var sm = el.getAttribute('data-sm') === '1'; el.style.height = sm ? '3.4em' : (el.scrollHeight + 2) + 'px'; }
+  function taAll() { GROW.forEach(function (id) { taFit($('#' + id)); }); }
+  function taInit() {
+    GROW.forEach(function (id) {
+      var el = $('#' + id); if (!el || el.getAttribute('data-ta')) return; el.setAttribute('data-ta', '1');
+      el.addEventListener('input', function () { taFit(el); });
+      var lb = el.previousElementSibling; if (lb && lb.tagName === 'LABEL' && !lb.querySelector('.ta-fold')) { lb.classList.add('ta-lb'); var b = document.createElement('button'); b.type = 'button'; b.className = 'ta-fold'; b.setAttribute('data-a', 'tafold'); b.setAttribute('data-t', id); b.textContent = '▲ Свернуть'; lb.appendChild(b); }
+    }); taAll(); setTimeout(taAll, 150);
+  }
+  EXT.tafold = function (t) { var el = $('#' + t.getAttribute('data-t')); if (!el) return; var sm = el.getAttribute('data-sm') === '1'; el.setAttribute('data-sm', sm ? '0' : '1'); t.textContent = sm ? '▲ Свернуть' : '▼ Развернуть'; taFit(el); };
   window.SHARADM = { open: open, autoLogin: autoLogin, creator: crLogin };
 })();
